@@ -457,6 +457,31 @@ bar_applet YardQuit/tailscale-applet '^tailscale-applet-[0-9].*\.(x86_64|noarch)
 
 
 #############################################################################
+## 5d. Themes
+#############################################################################
+##
+## Themes in Omarchy's format go in /usr/share/niwaniwa/themes, one folder
+## each (niwaniwa-theme describes the format). Ao and Ao Light come from
+## YardQuit/omarchy-ao-themes, our own, taken from its newest commit on every
+## build as it has no releases. Every folder in it with a colors.toml is a
+## theme. The default, Ao (dark), is set in /usr/share/niwaniwa/settings.
+
+THEMES_TMP=$(mktemp -d)
+curl -fsSL --retry 3 https://github.com/YardQuit/omarchy-ao-themes/archive/HEAD.tar.gz \
+    | tar -xz -C "${THEMES_TMP}" --strip-components=1
+install -d -m 0755 /usr/share/niwaniwa/themes
+for theme in "${THEMES_TMP}"/*/; do
+    [ -f "${theme}colors.toml" ] || continue
+    rm -rf "/usr/share/niwaniwa/themes/$(basename "${theme}")"
+    cp -r "${theme}" "/usr/share/niwaniwa/themes/$(basename "${theme}")"
+done
+chmod -R u=rwX,go=rX /usr/share/niwaniwa/themes
+rm -rf "${THEMES_TMP}"
+test -f /usr/share/niwaniwa/themes/ao/colors.toml
+test -f /usr/share/niwaniwa/themes/ao-light/colors.toml
+
+
+#############################################################################
 ## 6. Optional: third-party repos and upstream installers
 #############################################################################
 ##

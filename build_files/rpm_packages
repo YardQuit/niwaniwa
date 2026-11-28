@@ -61,6 +61,7 @@ qt6-qtsvg
 qt6-qtwayland
 ripgrep
 slurp
+swaybg
 tcpdump
 tmux
 tuned-ppd
@@ -72,6 +73,7 @@ xdg-desktop-portal
 xdg-desktop-portal-gtk
 xdg-user-dirs
 xorg-x11-server-Xwayland
+yaru-icon-theme
 zoxide
 
 # Uncomment what you need.

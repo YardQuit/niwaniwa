@@ -64,6 +64,44 @@ hl.config({
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 
 ------------------------------------------------------------------------------
+-- Theme
+------------------------------------------------------------------------------
+--
+-- The "theme" setting names a folder in Omarchy's theme format (see
+-- niwaniwa-theme). Its hyprland.lua sets the border colours above over again.
+-- Settings are "key=value" lines: the defaults in /usr/share/niwaniwa/settings,
+-- then the account's own ~/.config/niwaniwa/settings, where a key wins.
+
+local config_home = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
+
+local function read_settings()
+    local settings = {}
+    for _, path in ipairs({ "/usr/share/niwaniwa/settings", config_home .. "/niwaniwa/settings" }) do
+        local file = io.open(path, "r")
+        if file then
+            for line in file:lines() do
+                local key, value = line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
+                if key then
+                    settings[key] = value
+                end
+            end
+            file:close()
+        end
+    end
+    return settings
+end
+
+local theme = read_settings().theme or "ao"
+for _, dir in ipairs({ config_home .. "/niwaniwa/themes/" .. theme, "/usr/share/niwaniwa/themes/" .. theme }) do
+    local file = io.open(dir .. "/hyprland.lua", "r")
+    if file then
+        file:close()
+        dofile(dir .. "/hyprland.lua")
+        break
+    end
+end
+
+------------------------------------------------------------------------------
 -- Workspace layouts: tiling (Hyprland's dwindle) or scrolling, per workspace
 ------------------------------------------------------------------------------
 --
@@ -146,6 +184,7 @@ bind("SUPER + mouse_up", hl.dsp.focus({ workspace = "m-1" }))
 -- Session
 bind("SUPER + ESCAPE", "hyprlock")
 bind("SUPER + SHIFT + ESCAPE", "hyprctl dispatch 'hl.dsp.exit()'")
+bind("SUPER + CTRL + SHIFT + SPACE", "niwaniwa-theme next")
 
 -- Screenshots: a region to the clipboard, or the whole screen to a file
 bind("PRINT", "sh -c 'grim -g \"$(slurp)\" - | wl-copy'")
@@ -172,6 +211,7 @@ bind("XF86AudioPrev", "playerctl previous", locked)
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd --all")
     hl.exec_cmd("systemctl --user start hyprpolkitagent")
+    hl.exec_cmd("niwaniwa-theme apply")
     hl.exec_cmd("qs -c niwaniwa")
     hl.exec_cmd("mako")
 end)

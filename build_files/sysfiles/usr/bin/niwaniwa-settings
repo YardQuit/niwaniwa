@@ -1,0 +1,51 @@
+#!/usr/bin/bash
+#
+# niwaniwa-settings - reads and changes niwaniwa's settings.
+#
+# Usage:
+#   niwaniwa-settings                  print every setting and its value
+#   niwaniwa-settings get <key>        print one setting's value
+#   niwaniwa-settings set <key> <value>
+#                                      change a setting for this account
+#
+# The defaults are in /usr/share/niwaniwa/settings; "set" writes the account's
+# own ~/.config/niwaniwa/settings, where a key wins over the default. Both are
+# "key=value" lines. The bar and the dock notice a change at once; the theme
+# is applied by niwaniwa-theme.
+set -euo pipefail
+
+## NIWANIWA_DATA_DIR replaces /usr/share/niwaniwa, for the tests.
+DEFAULTS="${NIWANIWA_DATA_DIR:-/usr/share/niwaniwa}/settings"
+USER_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/niwaniwa/settings"
+
+all() {  # prints key=value for every setting, the account's value winning
+    cat "${DEFAULTS}" "${USER_FILE}" 2>/dev/null \
+        | sed -nE 's/^[[:space:]]*([A-Za-z0-9_]+)[[:space:]]*=[[:space:]]*(.*[^[:space:]])?[[:space:]]*$/\1=\2/p' \
+        | awk -F= '{ value[$1] = substr($0, length($1) + 2); if (!($1 in seen)) { seen[$1] = 1; order[++n] = $1 } }
+                   END { for (i = 1; i <= n; i++) print order[i] "=" value[order[i]] }'
+}
+
+case "${1:-}" in
+    "")
+        all
+        ;;
+    get)
+        [ $# -eq 2 ] || { echo "Usage: niwaniwa-settings get <key>" >&2; exit 2; }
+        all | sed -n "s/^$2=//p"
+        ;;
+    set)
+        [ $# -eq 3 ] || { echo "Usage: niwaniwa-settings set <key> <value>" >&2; exit 2; }
+        [[ $2 =~ ^[A-Za-z0-9_]+$ ]] || { echo "Not a setting name: $2" >&2; exit 2; }
+        [[ $3 != *$'\n'* ]] || { echo "A value is one line." >&2; exit 2; }
+        mkdir -p "$(dirname "${USER_FILE}")"
+        touch "${USER_FILE}"
+        { grep -vE "^[[:space:]]*$2[[:space:]]*=" "${USER_FILE}" || true; echo "$2=$3"; } > "${USER_FILE}.new"
+        mv "${USER_FILE}.new" "${USER_FILE}"
+        ## The shell watches the file too, but may have started before it existed.
+        qs -c niwaniwa ipc call settings reload >/dev/null 2>&1 || true
+        ;;
+    *)
+        echo "Usage: niwaniwa-settings [get <key> | set <key> <value>]" >&2
+        exit 2
+        ;;
+esac

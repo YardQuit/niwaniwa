@@ -58,8 +58,8 @@ The image builds a usable desktop as it stands, and every default below is a
 plain, commented line in `build_files/build.sh` or `build_files/rpm_packages`
 that you can delete:
 
-- **A Hyprland desktop.** A login screen, a session with a top bar and a dock,
-  and a set of keybindings - see "The desktop" below.
+- **A Hyprland desktop.** A login screen, a session with a top bar, a dock to
+  turn on, the Ao themes and a set of keybindings - see "The desktop" below.
 - **Hyprland and QuickShell built from source.** Fedora does not package them,
   so the image build compiles them from pinned release tarballs - see
   "Packages built from source" below.
@@ -118,15 +118,16 @@ which starts Hyprland with `start-hyprland`. The default boot target is
 
 **Bar and dock.** The shell is a small QuickShell configuration in
 `/etc/xdg/quickshell/niwaniwa/`, started with `qs -c niwaniwa` when the session
-starts, with one bar and one dock per screen:
+starts, with a bar on every screen and a dock when it is turned on:
 
 | File | Purpose |
 | --- | --- |
-| `shell.qml` | Puts a bar and a dock on every screen. |
+| `shell.qml` | Puts a bar on every screen, and a dock when the `dock` setting is on. |
 | `Bar.qml` | The top bar: workspaces and the active workspace's layout on the left, the window title in the middle, installed applets, tray, volume, battery and clock on the right. |
 | `BarApplets.qml` | Loads the applets other packages install; see [Bar applets](#bar-applets). |
 | `Dock.qml` | The dock: pinned applications, then the applications of any other open windows. A dot marks an application with a window open. |
-| `Theme.qml` | Colours, font and sizes shared by both. A fixed palette for now. |
+| `Theme.qml` | Colours, font and sizes shared by the bar, the dock and the applets, read from the current theme. |
+| `Settings.qml` | The settings the shell reads; see "Settings and themes" below. |
 
 A copy of that directory in `~/.config/quickshell/niwaniwa/` is used instead of
 the image's. The pinned dock applications are a list near the top of
@@ -141,6 +142,30 @@ floating mode: windows are always part of the layout, and a single window can
 be floated with `Super+T`.
 
 **Keybindings.** See [Keybindings](#keybindings) below.
+
+**Settings and themes.** Settings are `key=value` lines. The defaults are
+in `/usr/share/niwaniwa/settings`, and your own go in
+`~/.config/niwaniwa/settings`, where a key wins over the default.
+`niwaniwa-settings` prints them and `niwaniwa-settings set <key> <value>`
+changes one. The bar and the dock follow a change at once.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `theme` | `ao` | The theme. |
+| `dock` | `false` | Whether the dock is shown. Turn it on with `niwaniwa-settings set dock true`. |
+
+A theme is a folder in Omarchy's theme format: `colors.toml` for the
+palette and whether it is dark or light, `hyprland.lua` for the window
+borders, `backgrounds/` for the wallpaper (the first image by name) and
+`icons.theme` for the icon theme. The image ships Ao (dark, on a black
+wallpaper, the default) and Ao Light, from
+[omarchy-ao-themes](https://github.com/YardQuit/omarchy-ao-themes). Your own
+themes go in `~/.config/niwaniwa/themes/`, where a theme with the same name
+as one in the image takes its place. `niwaniwa-theme` lists the themes,
+`niwaniwa-theme <name>` switches, and `Super+Ctrl+Shift+Space` moves to the
+next one. Switching sets the bar's and dock's colours, the borders, the
+wallpaper (drawn by swaybg) and GTK's dark or light preference, which
+Firefox, Nautilus and other GTK applications follow.
 
 **Your own configuration.** The defaults live in the image, in
 `/usr/share/niwaniwa/hypr/niwaniwa.lua`, and are replaced by every update.
@@ -208,6 +233,7 @@ own configuration" above).
 | --- | --- |
 | `Super+Escape` | Lock the screen (hyprlock) |
 | `Super+Shift+Escape` | Exit Hyprland |
+| `Super+Ctrl+Shift+Space` | Next theme |
 | `Print` | Screenshot of a region, to the clipboard |
 | `Shift+Print` | Screenshot of the screen, to `~/Pictures` |
 
@@ -446,7 +472,8 @@ rides the newest, so it can never be pruned away. Change
 | `build_files/sysfiles/usr/share/niwaniwa/hypr/niwaniwa.lua` | The desktop's Hyprland defaults and keybindings. Replaced by updates. |
 | `build_files/sysfiles/usr/share/niwaniwa/hypr/hyprland.lua` | The starter file copied to `~/.config/hypr/` on first login. |
 | `build_files/sysfiles/usr/share/wayland-sessions/niwaniwa.desktop` | The session entry the login screen lists. |
-| `build_files/sysfiles/etc/xdg/quickshell/niwaniwa/` | The QuickShell bar, dock and theme (`*.qml`). |
+| `build_files/sysfiles/etc/xdg/quickshell/niwaniwa/` | The QuickShell bar, dock, theme and settings (`*.qml`). |
+| `build_files/sysfiles/usr/share/niwaniwa/settings` | The default settings: theme and dock. |
 | `build_files/sysfiles/usr/lib/tmpfiles.d/10-image-var-dirs.conf` | Recreates the `/var` directories the installed packages expect, on every boot. |
 | `build_files/sysfiles/usr/lib/bootc/kargs.d/00-graphical-boot.toml` | Kernel arguments (`rhgb quiet`) so plymouth draws a boot splash. |
 | `build_files/sysfiles/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/10-stage-only.conf` | Makes the update timer stage updates without rebooting. |

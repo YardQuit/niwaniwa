@@ -1,0 +1,13 @@
+# Niwaniwa's default settings, one "key=value" per line.
+#
+# Your own go in ~/.config/niwaniwa/settings, in the same format; a key there
+# wins over the same key here. niwaniwa-settings and niwaniwa-theme write that
+# file for you. This file is part of the image and replaced on every update.
+
+# The theme: a folder in ~/.config/niwaniwa/themes/ or
+# /usr/share/niwaniwa/themes/, in Omarchy's theme format. "niwaniwa-theme"
+# lists them.
+theme=ao
+
+# The dock at the bottom of the screen: true or false.
+dock=false

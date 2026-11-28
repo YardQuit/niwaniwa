@@ -1,0 +1,111 @@
+#!/usr/bin/bash
+#
+# niwaniwa-theme - lists, switches and applies themes.
+#
+# Usage:
+#   niwaniwa-theme              list the themes, marking the current one
+#   niwaniwa-theme <name>       switch to a theme
+#   niwaniwa-theme next         switch to the next theme in the list
+#   niwaniwa-theme apply        apply the current theme (run at login)
+#
+# A theme is a folder in Omarchy's theme format, looked for first in
+# ~/.config/niwaniwa/themes/ and then in /usr/share/niwaniwa/themes/:
+#
+#   colors.toml    the palette; the bar and dock read it, and its "mode"
+#                  (dark or light) sets GTK's colour scheme
+#   hyprland.lua   window border colours, loaded by niwaniwa.lua
+#   backgrounds/   the first image, by name, is the wallpaper
+#   icons.theme    an icon theme name, used when that theme is installed
+#
+# The choice is the "theme" setting (see niwaniwa-settings). The bar and the
+# dock follow it by themselves; Hyprland is reloaded for the borders, and
+# GTK's settings and the wallpaper are set here.
+set -euo pipefail
+
+USER_THEMES="${XDG_CONFIG_HOME:-$HOME/.config}/niwaniwa/themes"
+## NIWANIWA_DATA_DIR replaces /usr/share/niwaniwa, for the tests.
+SYSTEM_THEMES="${NIWANIWA_DATA_DIR:-/usr/share/niwaniwa}/themes"
+
+names() {  # prints every theme's name once, sorted
+    ## A missing folder (most accounts have no themes of their own) makes find
+    ## exit non-zero, which pipefail would turn into a failed listing.
+    { find "${USER_THEMES}" "${SYSTEM_THEMES}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null || true; } \
+        | sort -u
+}
+
+dir_of() {  # $1: theme name; prints its folder, the account's first
+    local d
+    for d in "${USER_THEMES}/$1" "${SYSTEM_THEMES}/$1"; do
+        if [ -f "${d}/colors.toml" ]; then
+            echo "${d}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+apply() {  # sets GTK's scheme and icons and the wallpaper for the current theme
+    local name dir mode icons wallpaper
+    name="$(niwaniwa-settings get theme)"
+    dir="$(dir_of "${name}")" || { echo "No theme named ${name}" >&2; exit 1; }
+
+    mode="$(sed -nE 's/^mode[[:space:]]*=[[:space:]]*"([a-z]+)".*/\1/p' "${dir}/colors.toml")"
+    if [ "${mode}" = "light" ]; then
+        gsettings set org.gnome.desktop.interface color-scheme prefer-light || true
+        gsettings set org.gnome.desktop.interface gtk-theme Adwaita || true
+    else
+        gsettings set org.gnome.desktop.interface color-scheme prefer-dark || true
+        gsettings set org.gnome.desktop.interface gtk-theme Adwaita-dark || true
+    fi
+
+    icons="$(head -n 1 "${dir}/icons.theme" 2>/dev/null || true)"
+    if [ -n "${icons}" ] && [ -d "/usr/share/icons/${icons}" ]; then
+        gsettings set org.gnome.desktop.interface icon-theme "${icons}" || true
+    fi
+
+    ## swaybg draws the wallpaper. The old one is stopped by its exact process
+    ## name and the new one started detached from this script.
+    wallpaper="$(find "${dir}/backgrounds" -maxdepth 1 -type f 2>/dev/null | sort | head -n 1)"
+    pkill -x swaybg || true
+    if [ -n "${wallpaper}" ]; then
+        setsid -f swaybg --image "${wallpaper}" --mode fill >/dev/null 2>&1
+    fi
+}
+
+switch_to() {  # $1: theme name
+    dir_of "$1" >/dev/null || { echo "No theme named $1. Themes: $(names | tr '\n' ' ')" >&2; exit 1; }
+    niwaniwa-settings set theme "$1"
+    hyprctl reload >/dev/null 2>&1 || true
+    apply
+    notify-send -a niwaniwa -h string:x-canonical-private-synchronous:theme "Theme" "$1" || true
+}
+
+case "${1:-}" in
+    "")
+        current="$(niwaniwa-settings get theme)"
+        names | while read -r n; do
+            if [ "${n}" = "${current}" ]; then echo "* ${n}"; else echo "  ${n}"; fi
+        done
+        ;;
+    apply)
+        apply
+        ;;
+    next)
+        current="$(niwaniwa-settings get theme)"
+        mapfile -t all < <(names)
+        next="${all[0]}"
+        for i in "${!all[@]}"; do
+            if [ "${all[$i]}" = "${current}" ]; then
+                next="${all[$(( (i + 1) % ${#all[@]} ))]}"
+            fi
+        done
+        switch_to "${next}"
+        ;;
+    -*)
+        echo "Usage: niwaniwa-theme [<name> | next | apply]" >&2
+        exit 2
+        ;;
+    *)
+        switch_to "$1"
+        ;;
+esac
