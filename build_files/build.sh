@@ -55,15 +55,14 @@ chmod -R +x /etc/cron.daily 2>/dev/null || true
 ## The trade-off: /opt is then read-only on the running system, so you can no
 ## longer drop files into /opt by hand.
 ##
-## Uncomment it when you install a package that lives in /opt.
+## Niwaniwa ships one such package, MEGAcmd (section 5b), so this is on.
+## fedora-bootc already has /opt as a real directory and the test does
+## nothing there; it matters only on a base that links /opt to /var/opt.
 
-# --- /opt as a real directory: uncomment to the next ruler
-# --------------------------------------------------------------------------
-# if [ -L /opt ]; then
-#     rm /opt
-#     mkdir /opt
-# fi
-# --------------------------------------------------------------------------
+if [ -L /opt ]; then
+    rm /opt
+    mkdir /opt
+fi
 
 ## Some applications insist on writing inside their own directory. Move those
 ## directories to /var and leave a symlink behind - this is what the bootc
@@ -336,7 +335,8 @@ fi
 ## (packages/sources).
 ##
 ## github_newest_asset asks GitHub's API for a repository's releases, newest
-## first, and prints the download URL of the first asset whose name matches.
+## first, and prints the download URL of the first asset whose name matches,
+## or nothing when there is no release or no such asset.
 ## The third argument says whether pre-releases count; Tuatara so far has only
 ## pre-releases, which /releases/latest would leave out.
 ##
@@ -358,7 +358,7 @@ github_newest_asset() {  # $1: owner/repo, $2: regex for the asset name, $3: yes
     curl -fsSL --retry 3 "${GITHUB_API_AUTH[@]}" "https://api.github.com/repos/$1/releases?per_page=20" \
         | jq -r --arg re "$2" --arg pre "$3" '
             [ .[] | select(.draft | not) | select($pre == "yes" or (.prerelease | not)) ]
-            | first | .assets[] | select(.name | test($re)) | .browser_download_url' \
+            | (first // {}) | (.assets // [])[] | select(.name | test($re)) | .browser_download_url' \
         | head -n 1
 }
 
@@ -384,6 +384,76 @@ cat > /usr/bin/facematch <<'WRAPPER'
 exec /usr/lib/facematch/AppRun "$@"
 WRAPPER
 chmod 0755 /usr/bin/facematch
+
+
+#############################################################################
+## 5b. MEGAcmd and megacmd-applet
+#############################################################################
+##
+## MEGAcmd is MEGA's command-line client and sync engine. It comes from MEGA's
+## own repository, checked against MEGA's signing key; the Fedora release in
+## the address is read from the image, so a new base needs no edit here. The
+## repository file is removed again afterwards: the daily image build is what
+## brings MEGAcmd updates, as for every other package. MEGAcmd keeps its
+## bundled libraries in /opt/megacmd, which section 2 keeps in the image.
+##
+## megacmd-applet is YardQuit's own (newest release, unpinned, as in 5a). Its
+## core package holds the shared status program, the guided dialogs and the
+## mega-cmd-server user unit, which is enabled for every account so syncs and
+## backups run from login without a window.
+##
+## MEGAcmd's %post scriptlet cannot succeed in an image build: it runs a
+## nested "rpm --import" against a lock file ostree bases do not have, and
+## raises an inotify limit with sysctl, which an unprivileged build may not.
+## Neither is needed: dnf has already checked the package with MEGA's key, and
+## the package ships the same limit in /etc/sysctl.d, applied at boot. rpm
+## still installs the files when %post fails, but dnf then exits non-zero, so
+## that exit is tolerated and "rpm -q" decides; a real download or dependency
+## failure leaves the package missing and stops the build there. The
+## scriptlet also writes a megasync.repo of its own, removed with ours.
+
+FEDORA_RELEASE=$(. /etc/os-release && echo "${VERSION_ID:?}")
+cat > /etc/yum.repos.d/mega.repo <<REPO
+[mega]
+name=MEGA for Fedora ${FEDORA_RELEASE}
+baseurl=https://mega.nz/linux/repo/Fedora_${FEDORA_RELEASE}/
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://mega.nz/linux/repo/Fedora_${FEDORA_RELEASE}/repodata/repomd.xml.key
+REPO
+MEGACMD_APPLET_RPM=$(github_newest_asset YardQuit/megacmd-applet '^megacmd-applet-[0-9].*\.x86_64\.rpm$' no)
+dnf -y install --setopt=install_weak_deps=False megacmd "${MEGACMD_APPLET_RPM:?no megacmd-applet RPM found}" \
+    || echo "megacmd: dnf exited non-zero (its %post scriptlet, expected) - verifying"
+rpm -q megacmd megacmd-applet
+rm -f /etc/yum.repos.d/mega.repo /etc/yum.repos.d/megasync.repo
+systemctl --global enable mega-cmd-server.service
+
+
+#############################################################################
+## 5c. Bar applets
+#############################################################################
+##
+## The top bar loads any applet installed under
+## /usr/share/quickshell/bar-applets (see "Bar applets" in the README). These
+## come from YardQuit's own projects, newest release, unpinned. A project
+## that has not released its QuickShell package yet is skipped with a note,
+## and the next daily build installs it once the release is out.
+##
+##   megacmd-applet-quickshell  the MEGA applet (megacmd-applet, section 5b)
+##   tailscale-applet           the Tailscale applet (tailscaled, section 8)
+
+bar_applet() {  # $1: owner/repo, $2: regex for the RPM asset's name
+    local rpm
+    rpm=$(github_newest_asset "$1" "$2" no)
+    if [ -n "${rpm}" ]; then
+        pkg_install "${rpm}"
+    else
+        echo "Bar applet from $1: no release with a matching RPM yet - skipped"
+    fi
+}
+
+bar_applet YardQuit/megacmd-applet '^megacmd-applet-quickshell-[0-9].*\.(x86_64|noarch)\.rpm$'
+bar_applet YardQuit/tailscale-applet '^tailscale-applet-[0-9].*\.(x86_64|noarch)\.rpm$'
 
 
 #############################################################################
@@ -730,26 +800,26 @@ systemctl mask systemd-remount-fs.service
 # rm -f "${SSH_TEST_KEY}" "${SSH_TEST_KEY}.pub"
 # --------------------------------------------------------------------------
 
-# --- Tailscale: uncomment every line down to the next ruler
-# --------------------------------------------------------------------------
-# pkg_install tailscale
-# systemctl enable tailscaled.service
-#
-# ## Completions, on the same terms as section 6's installers: generated by the
-# ## binary rather than checked in, into directories the "filesystem" package
-# ## owns so they are there whether or not zsh and fish are.
-# ##
-# ## This replaces the "source <(tailscale completion bash)" line that upstream's
-# ## help suggests for ~/.bashrc. A file here is loaded on demand by
-# ## bash-completion, for every account, and does not depend on a shell rc that
-# ## a user may have edited.
-# tailscale completion bash > /usr/share/bash-completion/completions/tailscale
-# tailscale completion zsh  > /usr/share/zsh/site-functions/_tailscale
-# tailscale completion fish > /usr/share/fish/vendor_completions.d/tailscale.fish
-# chmod 0644 /usr/share/bash-completion/completions/tailscale \
-#            /usr/share/zsh/site-functions/_tailscale \
-#            /usr/share/fish/vendor_completions.d/tailscale.fish
-# --------------------------------------------------------------------------
+## Niwaniwa ships Tailscale; its bar applet is TailscaleApplet.qml in the
+## QuickShell configuration. Trayscale, below, stays off for that reason.
+
+pkg_install tailscale
+systemctl enable tailscaled.service
+
+## Completions, on the same terms as section 6's installers: generated by the
+## binary rather than checked in, into directories the "filesystem" package
+## owns so they are there whether or not zsh and fish are.
+##
+## This replaces the "source <(tailscale completion bash)" line that upstream's
+## help suggests for ~/.bashrc. A file here is loaded on demand by
+## bash-completion, for every account, and does not depend on a shell rc that
+## a user may have edited.
+tailscale completion bash > /usr/share/bash-completion/completions/tailscale
+tailscale completion zsh  > /usr/share/zsh/site-functions/_tailscale
+tailscale completion fish > /usr/share/fish/vendor_completions.d/tailscale.fish
+chmod 0644 /usr/share/bash-completion/completions/tailscale \
+           /usr/share/zsh/site-functions/_tailscale \
+           /usr/share/fish/vendor_completions.d/tailscale.fish
 
 # ## Trayscale is the tray icon for the daemon above, and it is a GTK4
 # ## application: on a base with no desktop it drags in GTK and Mesa for about

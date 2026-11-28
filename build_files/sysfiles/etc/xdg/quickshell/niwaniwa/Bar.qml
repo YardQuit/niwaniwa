@@ -1,7 +1,8 @@
 // The top bar: workspaces and the active workspace's layout on the left, the
-// window title in the middle, and tray, volume, battery and clock on the
-// right.
+// window title in the middle, and installed applets, tray, volume, battery
+// and clock on the right.
 
+import QtCore
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -90,6 +91,17 @@ PanelWindow {
     RowLayout {
         anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 10 }
         spacing: 14
+
+        // Applets installed by packages, then any in the account's own data
+        // folder (for an applet being developed); see BarApplets.qml.
+        BarApplets {
+            folder: "file:///usr/share/quickshell/bar-applets"
+            barWindow: bar
+        }
+        BarApplets {
+            folder: StandardPaths.writableLocation(StandardPaths.GenericDataLocation) + "/quickshell/bar-applets"
+            barWindow: bar
+        }
 
         Repeater {
             model: SystemTray.items

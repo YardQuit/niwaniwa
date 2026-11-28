@@ -26,6 +26,7 @@ generated files, nothing hidden.
 - [What you get out of the box](#what-you-get-out-of-the-box)
 - [The desktop](#the-desktop)
 - [Keybindings](#keybindings)
+- [Bar applets](#bar-applets)
 - [Packages built from source](#packages-built-from-source)
 - [What you need](#what-you-need)
 - [Quick start](#quick-start)
@@ -86,6 +87,12 @@ that you can delete:
   `neovim`, `ripgrep`, `tmux` and `zoxide` - all in one flat alphabetical list.
 - **Tuatara, csvdt and facematch.** Our own programs, installed from their
   newest release on every build - see section 5a of `build.sh`.
+- **MEGA and Tailscale.** MEGAcmd from MEGA's own signed repository, with
+  [megacmd-applet](https://github.com/YardQuit/megacmd-applet)'s core and its
+  sync engine started at login (section 5b), and Tailscale from Fedora with
+  `tailscaled` enabled (section 8). Their bar applets install by themselves
+  once their QuickShell packages are released (section 5c); see
+  [Bar applets](#bar-applets).
 - **The image identifies as itself.** `/etc/os-release` is rebranded with your
   image's name and repository URLs (kept in step by `set-image-name.sh`), so
   About pages and bug-report links point at you, not at the base - see "How
@@ -116,7 +123,8 @@ starts, with one bar and one dock per screen:
 | File | Purpose |
 | --- | --- |
 | `shell.qml` | Puts a bar and a dock on every screen. |
-| `Bar.qml` | The top bar: workspaces and the active workspace's layout on the left, the window title in the middle, tray, volume, battery and clock on the right. |
+| `Bar.qml` | The top bar: workspaces and the active workspace's layout on the left, the window title in the middle, installed applets, tray, volume, battery and clock on the right. |
+| `BarApplets.qml` | Loads the applets other packages install; see [Bar applets](#bar-applets). |
 | `Dock.qml` | The dock: pinned applications, then the applications of any other open windows. A dot marks an application with a window open. |
 | `Theme.qml` | Colours, font and sizes shared by both. A fixed palette for now. |
 
@@ -212,6 +220,32 @@ own configuration" above).
 | Microphone mute | Mute or unmute the microphone |
 | Brightness up and down | Screen brightness in 5% steps, held down to repeat |
 | Play, Pause, Next, Previous | Control the playing media (playerctl) |
+
+## Bar applets
+
+Other packages can add an applet to the top bar, such as the MEGA and
+Tailscale applets. An applet installs a folder holding `BarWidget.qml`:
+
+```
+/usr/share/quickshell/bar-applets/<applet id>/BarWidget.qml
+```
+
+The bar loads every such folder, in the order of their names, to the left of
+the tray. A folder in `~/.local/share/quickshell/bar-applets/` is loaded after
+them, which is handy while developing an applet. `BarApplets.qml` in the shell
+does the loading.
+
+The widget gets two properties when it is created, if it declares them:
+
+| Property | What it is |
+| --- | --- |
+| `theme` | Colours, font and sizes: `background`, `surface`, `foreground`, `muted`, `accent`, `urgent`, `font`, `fontSize` and `barHeight`. |
+| `barWindow` | The bar's window, to anchor the applet's popup to. |
+
+The widget sizes itself with `implicitWidth` and `implicitHeight`, staying
+within `theme.barHeight`, and opens and closes its own popup. It must not rely
+on anything else in niwaniwa's shell, so the same applet works in any
+QuickShell bar that passes these two properties.
 
 ## Packages built from source
 
