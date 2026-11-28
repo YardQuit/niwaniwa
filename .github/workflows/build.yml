@@ -243,6 +243,11 @@ jobs:
 
       - name: Build image
         id: build
+        env:
+          # For the release lookups in build.sh section 5a. Unauthenticated
+          # calls share a small hourly limit per runner address and fail with
+          # 403 once other jobs have used it up.
+          GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
 
@@ -291,6 +296,7 @@ jobs:
           podman build --file ./Containerfile --format docker \
             --build-arg "IMAGE_REPO=${IMAGE_REGISTRY}/${IMAGE_NAME}" \
             --build-arg "PACKAGES_IMAGE=${{ steps.packages.outputs.ref }}" \
+            --secret id=github_token,env=GITHUB_API_TOKEN \
             "${ARGS[@]}" . 2>&1 | tee "${RUNNER_TEMP}/build.log"
 
           # Lint warnings do not fail the build - see the Containerfile for why -

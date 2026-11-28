@@ -111,11 +111,16 @@ ARG IMAGE_REPO=""
 ##   --mount=type=tmpfs,dst=/tmp gives the build a scratch dir that is discarded
 ##   --mount=type=bind,from=rpms  makes the RPMs built in stage 2 readable
 ##                               at /rpms, for build.sh section 3a
+##   --mount=type=secret,id=github_token  a GitHub token for build.sh section
+##                               5a's release lookups, given by CI with
+##                               --secret; absent in a local build. A secret
+##                               mount never lands in a layer.
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=bind,from=rpms,source=/rpms,target=/rpms \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
+    --mount=type=secret,id=github_token \
     /ctx/build.sh
 
 ## Sanity check: fails the build if the image is not a valid bootable container.

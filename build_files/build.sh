@@ -339,9 +339,23 @@ fi
 ## first, and prints the download URL of the first asset whose name matches.
 ## The third argument says whether pre-releases count; Tuatara so far has only
 ## pre-releases, which /releases/latest would leave out.
+##
+## Without a token GitHub allows 60 API calls an hour per IP address, and a
+## GitHub runner shares its address with other jobs that have often used them
+## up; the call then fails with 403. CI therefore passes the workflow's own
+## token as the build secret github_token (see the Containerfile). curl reads
+## it from a header file in /tmp, a tmpfs during the build, so it is neither
+## on a command line nor in the image. A local build has no secret and asks
+## without one.
+
+GITHUB_API_AUTH=()
+if [ -s /run/secrets/github_token ]; then
+    printf 'Authorization: Bearer %s\n' "$(cat /run/secrets/github_token)" > /tmp/github-api-auth
+    GITHUB_API_AUTH=(-H @/tmp/github-api-auth)
+fi
 
 github_newest_asset() {  # $1: owner/repo, $2: regex for the asset name, $3: yes|no for pre-releases
-    curl -fsSL --retry 3 "https://api.github.com/repos/$1/releases?per_page=20" \
+    curl -fsSL --retry 3 "${GITHUB_API_AUTH[@]}" "https://api.github.com/repos/$1/releases?per_page=20" \
         | jq -r --arg re "$2" --arg pre "$3" '
             [ .[] | select(.draft | not) | select($pre == "yes" or (.prerelease | not)) ]
             | first | .assets[] | select(.name | test($re)) | .browser_download_url' \
