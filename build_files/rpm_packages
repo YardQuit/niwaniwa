@@ -12,26 +12,66 @@
 # is expected; losing a service out of the image while doing it is not, and
 # that is what the split prevents.
 
+adwaita-icon-theme
+alacritty
 bat
+blueman
+bluez
+brightnessctl
 btop
+cliphist
 distrobox
 dnf5-plugins
-emacs
 fastfetch
 fd-find
+firefox
+flatpak
+fontawesome-fonts-all
+fuzzel
 fzf
+gnome-keyring
+google-noto-emoji-fonts
+google-noto-sans-fonts
+grim
 helix
 htop
 jetbrains-mono-fonts-all
+jq
+libnotify
+linux-firmware
+mako
+mesa-dri-drivers
+mesa-vulkan-drivers
+nautilus
 neovim
+network-manager-applet
 NetworkManager-tui
+NetworkManager-wifi
 pam_yubico
+papirus-icon-theme
+pavucontrol
+pipewire
+pipewire-alsa
+pipewire-pulseaudio
+playerctl
 podman-compose
+qt6-qt5compat
+qt6-qtimageformats
+qt6-qtsvg
+qt6-qtwayland
 ripgrep
+slurp
 tcpdump
 tmux
+tuned-ppd
+upower
 wireguard-tools
+wireplumber
 wl-clipboard
+xdg-desktop-portal
+xdg-desktop-portal-gtk
+xdg-user-dirs
+xorg-x11-server-Xwayland
 zoxide
 
 # Uncomment what you need.

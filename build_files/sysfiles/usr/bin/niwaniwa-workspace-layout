@@ -1,0 +1,40 @@
+#!/usr/bin/bash
+#
+# niwaniwa-workspace-layout - switches the active workspace between tiling
+# (Hyprland's dwindle layout) and scrolling, and remembers the choice.
+#
+# Usage:
+#   niwaniwa-workspace-layout            switch the active workspace
+#   niwaniwa-workspace-layout current    print the active workspace's layout
+#
+# The choice is kept in ~/.local/state/niwaniwa/workspace-layouts, one
+# "<workspace id> <layout>" per line, which niwaniwa.lua reads at login.
+set -euo pipefail
+
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/niwaniwa/workspace-layouts"
+
+read -r id layout < <(hyprctl activeworkspace -j | jq -r '"\(.id) \(.tiledLayout // "dwindle")"')
+
+if [ "${1:-}" = "current" ]; then
+    echo "${layout}"
+    exit 0
+fi
+
+## Named and special workspaces have negative ids, which Hyprland reads as
+## "relative to the current one"; leave those alone.
+[[ ${id} =~ ^[0-9]+$ ]] || exit 1
+
+case "${layout}" in
+    scrolling) new=dwindle; label="Tiling" ;;
+    *) new=scrolling; label="Scrolling" ;;
+esac
+
+hyprctl eval "hl.workspace_rule({ workspace = \"${id}\", layout = \"${new}\" })" >/dev/null
+
+mkdir -p "$(dirname "${STATE}")"
+touch "${STATE}"
+{ grep -v "^${id} " "${STATE}" || true; echo "${id} ${new}"; } > "${STATE}.new"
+mv "${STATE}.new" "${STATE}"
+
+notify-send -a niwaniwa -h string:x-canonical-private-synchronous:workspace-layout \
+    "Workspace ${id}" "${label} layout" || true

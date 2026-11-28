@@ -1,9 +1,21 @@
 ## Containerfile - the recipe for your bootable container image.
 ##
-## Everything happens in two stages:
+## Everything happens in three stages:
 ##   1. "ctx" holds the build scripts and package lists, so they are available
 ##      during the build but never end up inside the finished image.
-##   2. The real image: your base image + whatever build.sh does to it.
+##   2. "packages-build" compiles the packages built from source into RPMs,
+##      and "packages" holds just those RPMs.
+##   3. The real image: your base image + whatever build.sh does to it.
+
+## The base image, used by both the package builder and the image itself, so the
+## RPMs are built against exactly the libraries they will run with.
+ARG BASE_IMAGE=quay.io/fedora/fedora-bootc:45
+
+## Where the RPMs built from source come from. By default the "packages" stage
+## below, which compiles them. CI passes a published packages image instead
+## (ghcr.io/<owner>/niwaniwa-packages:<key>, see scripts/packages-key.sh), and
+## podman then skips the compile stage altogether.
+ARG PACKAGES_IMAGE=packages
 
 ## Stage 1: build context. FROM scratch means "empty image" - it only carries files.
 FROM scratch AS ctx
@@ -11,14 +23,48 @@ COPY build_files /
 ## build_files/ carries the signing public key too (build_files/cosign.pub,
 ## installed by build.sh section 9c) - it needs no line of its own here.
 
-## Stage 2: the image itself.
+## Stage 2: packages built from source - Hyprland and its libraries, QuickShell
+## and the rest of packages/sources - each made into an RPM by
+## packages/build-rpms.sh. Compilers and -devel packages stay in this stage;
+## the image takes only the finished RPMs.
 ##
-## Pick the base image you want to build on top of.
+## The download and the build are separate steps so that the build can run
+## with no network at all: anything that tries to fetch more at build time
+## fails here instead of quietly pulling in something unpinned. The cache
+## mount keeps finished RPMs between local builds, so a change near the end of
+## packages/sources rebuilds only what comes after it.
+##
+## build-requires is copied on its own first, so that editing the other files
+## in packages/ does not reinstall every compiler.
+FROM ${BASE_IMAGE} AS packages-build
+COPY packages/build-requires /packages/build-requires
+RUN --mount=type=cache,dst=/var/cache/libdnf5 \
+    dnf -y install --setopt=install_weak_deps=False \
+        $(grep -vE '^[[:space:]]*(#|$)' /packages/build-requires)
+COPY packages /packages
+RUN /packages/build-rpms.sh fetch /sources
+RUN --network=none \
+    --mount=type=cache,id=niwaniwa-rpms,dst=/var/cache/niwaniwa-rpms \
+    /packages/build-rpms.sh build /sources /rpms /var/cache/niwaniwa-rpms
+
+## Only the finished RPMs, as a small image of their own: what CI publishes as
+## the packages image, and what the image stage reads when PACKAGES_IMAGE is
+## left at its default.
+FROM scratch AS packages
+COPY --from=packages-build /rpms /rpms
+
+FROM ${PACKAGES_IMAGE} AS rpms
+
+## Stage 3: the image itself.
+##
+## The base image is BASE_IMAGE at the top of this file. Niwaniwa builds on
+## fedora-bootc and assembles its desktop itself rather than inheriting one;
+## the alternatives are listed for reference.
 ##
 ## Fedora Atomic Desktops - a full desktop, and what this template is written
 ## around. Same base, different session:
 ##
-##   quay.io/fedora-ostree-desktops/silverblue:44        GNOME  (the default)
+##   quay.io/fedora-ostree-desktops/silverblue:44        GNOME
 ##   quay.io/fedora-ostree-desktops/kinoite:44           KDE Plasma
 ##   quay.io/fedora-ostree-desktops/cosmic-atomic:44     COSMIC
 ##   quay.io/fedora-ostree-desktops/sway-atomic:44       Sway
@@ -30,36 +76,16 @@ COPY build_files /
 ## Server and minimal bases - no desktop at all, so a desktop image built on one
 ## of these is yours to assemble:
 ##
-##   quay.io/fedora/fedora-bootc:44                      Fedora
+##   quay.io/fedora/fedora-bootc:45                      Fedora  (niwaniwa)
 ##   quay.io/centos-bootc/centos-bootc:stream10          CentOS Stream
 ##   quay.io/almalinuxorg/almalinux-bootc:10             AlmaLinux
 ##   quay.io/hummingbird-community/bootc-os:latest       Project Hummingbird
 ##
-## The further you go from the desktop bases, the less the defaults here can
-## assume. Three cases, measured rather than guessed:
-##
-##   fedora-bootc      no tuned, firewalld, cron or plymouth in the base, but
-##                     all four are in Fedora's repositories, so section 8 and
-##                     section 9b install them and the build is unchanged.
-##
-##   centos-bootc      the same, plus a different package set: of the 21 names
-##   almalinux-bootc   in rpm_packages, 16 do not exist there. That does not
-##                     fail the build - section 3 records them - but expect to
-##                     reconcile the list rather than inherit it. Both are dnf 4
-##                     where the Fedora bases are dnf5 - the same "dnf" command
-##                     either way, which is why section 3 has no version test.
-##
-##   bootc-os          a minimal image for virtual machines, and it shows: 20 of
-##   (Hummingbird)     the 21 names do not arrive, and its repositories carry no
-##                     tuned, crontabs, cronie-anacron or plymouth either. So
-##                     section 8 stops at its pkg_install line until you drop
-##                     what it cannot provide, and section 9b has nothing to
-##                     install - which is no loss, because a splash screen on a
-##                     virtual machine is decoration nobody sees. Trimmed to
-##                     that, it builds clean and lints clean. ISOs are out:
-##                     bootc-image-builder has no Anaconda definition for it
-##                     ("could not find def file for distro hummingbird-..."),
-##                     though disk images build normally.
+## Niwaniwa needs a Fedora base of release 45 or later: the packages built from
+## source want gcc 16, Lua 5.5 and Qt 6.11, and CentOS, AlmaLinux and
+## Hummingbird carry none of those at that version. fedora-bootc has no tuned,
+## firewalld, cron or plymouth of its own, but all four are in Fedora's
+## repositories, so section 8 and section 9b install them.
 ##
 ## Deliberately absent: Red Hat's rhel-bootc images. They would work - same
 ## dnf, rpm and dracut - but they need a subscription to pull and an entitlement
@@ -69,7 +95,7 @@ COPY build_files /
 ## from it". AlmaLinux and Rocky are the RHEL-compatible route with none of
 ## that: free to pull, free to publish.
 
-FROM quay.io/fedora-ostree-desktops/silverblue:44
+FROM ${BASE_IMAGE}
 
 ## The repository this image gets published to, passed in by the workflow.
 ## build.sh section 9c checks the scope of the signature policy it writes
@@ -83,7 +109,10 @@ ARG IMAGE_REPO=""
 ##                               without copying them into a layer
 ##   --mount=type=cache          keeps dnf's cache and logs out of the image
 ##   --mount=type=tmpfs,dst=/tmp gives the build a scratch dir that is discarded
+##   --mount=type=bind,from=rpms  makes the RPMs built in stage 2 readable
+##                               at /rpms, for build.sh section 3a
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=bind,from=rpms,source=/rpms,target=/rpms \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \

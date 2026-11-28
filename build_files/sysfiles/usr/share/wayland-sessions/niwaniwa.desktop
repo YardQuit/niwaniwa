@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Niwaniwa
+Comment=Hyprland with the Niwaniwa top bar and dock
+Exec=/usr/bin/niwaniwa-session
+Type=Application
+DesktopNames=Hyprland

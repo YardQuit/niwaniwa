@@ -1,0 +1,36 @@
+# Every outside source the image builds, in build order: a package can use
+# anything listed above it. packages/build-rpms.sh reads this file.
+#
+# Columns, separated by spaces:
+#   name     the RPM's name
+#   version  the upstream release, without a leading "v"
+#   image    yes: the package goes into the image; no: only needed to build
+#            the packages below it (its -devel half never goes in)
+#   url      the release tarball
+#   sha256   of that tarball, checked before anything is unpacked
+#   flags    any number of extra CMake options, each one word
+#
+# Do not edit by hand to update: the bump workflow moves versions and hashes
+# and tests the result. Lines starting with # and blank lines are ignored.
+
+hyprwayland-scanner 0.4.6 no https://github.com/hyprwm/hyprwayland-scanner/archive/refs/tags/v0.4.6.tar.gz 05f55fd1a20d8ca81b5030980fdb7c87147749230145bdb3745af2741d617f5c
+hyprutils 0.14.4 yes https://github.com/hyprwm/hyprutils/archive/refs/tags/v0.14.4.tar.gz f8097938eee51ef82db73ff884f5b0780c251ef1a3c3ea28da0c19d2408013db
+hyprlang 0.6.8 yes https://github.com/hyprwm/hyprlang/archive/refs/tags/v0.6.8.tar.gz d10a0778b646e04d83e8b90cc0f764fb96958c01a15c3c0678d95a40fc647ed5
+hyprwire 0.3.1 yes https://github.com/hyprwm/hyprwire/archive/refs/tags/v0.3.1.tar.gz 92a673d40ae6a7d66fbcd0a34ec071e026e17eaeeb0040c3375e4b2a80dba737
+hyprland-protocols 0.8.0 no https://github.com/hyprwm/hyprland-protocols/archive/refs/tags/v0.8.0.tar.gz e41ab206d89259fdf2059fdc523c39133e23ed9efa8b0ef0de9aeed61be96e72
+hyprcursor 0.1.14 yes https://github.com/hyprwm/hyprcursor/archive/refs/tags/v0.1.14.tar.gz f835995a1225ab169723d5e4e7510e31231dbb3048c4da6de6f6a51794e4cb38
+hyprgraphics 0.7.0 yes https://github.com/hyprwm/hyprgraphics/archive/refs/tags/v0.7.0.tar.gz fea19225b0bf46912e8a78f3ab35aa1680f5517c6c207b997ac4b4f088de1a02
+aquamarine 0.16.0 yes https://github.com/hyprwm/aquamarine/archive/refs/tags/v0.16.0.tar.gz 42339c3096c9de6582c0d71bc86b7e63334a3faf6a2b917d385ad093caf66c3c
+glaze 7.2.0 no https://github.com/stephenberry/glaze/archive/refs/tags/v7.2.0.tar.gz 17dba19ae63ae48f94994f00d49d5cb3c8f1306db1046c534c4828662490b7d4 -Dglaze_DEVELOPER_MODE=OFF -Dglaze_BUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF
+hyprland 0.57.2 yes https://github.com/hyprwm/Hyprland/releases/download/v0.57.2/source-v0.57.2.tar.gz 34dbec0738ab88c8228caf89385662688ab1601ea58fbe5c60a6b6ab383db46d
+hyprtoolkit 0.7.0 yes https://github.com/hyprwm/hyprtoolkit/archive/refs/tags/v0.7.0.tar.gz 7dc82a531537fd068f51110fa49c4cab01f3419d9e2cb8c2c2f2e8c49e26bcde
+xdg-desktop-portal-hyprland 1.5.0 yes https://github.com/hyprwm/xdg-desktop-portal-hyprland/archive/refs/tags/v1.5.0.tar.gz 8f9eddad706b0bbca2dc24f9894e07969ec5aed163249d6eac3932cfaf38e6a9
+hyprpolkitagent 0.2.0 yes https://github.com/hyprwm/hyprpolkitagent/archive/refs/tags/v0.2.0.tar.gz dcb1147e28efe03f308513f9dad69ab54e3cb9eca38795c4498d968b4f5ec602
+hyprland-guiutils 0.2.2 yes https://github.com/hyprwm/hyprland-guiutils/archive/refs/tags/v0.2.2.tar.gz 16f92a6c5a22ac58e1fc313f6b202c188da45e804e1f21ff57dfd0da5c1a01b7
+hyprlock 0.9.7 yes https://github.com/hyprwm/hyprlock/archive/refs/tags/v0.9.7.tar.gz 01145790570ffabd31e9b528c517bdccae76f36e72d733f00c2696d9c3bf2c88
+hypridle 0.1.8 yes https://github.com/hyprwm/hypridle/archive/refs/tags/v0.1.8.tar.gz 08703613cc33cc796c2179bcaa6076e8618113f67b938daaf7535f90c7d39595
+hyprpaper 0.8.5 yes https://github.com/hyprwm/hyprpaper/archive/refs/tags/v0.8.5.tar.gz d5868931dc485fd2e798717ce885bc62abd1e00796ff921f31e1903147bff3bf
+hyprsunset 0.4.0 yes https://github.com/hyprwm/hyprsunset/archive/refs/tags/v0.4.0.tar.gz 5980e65ec650010e36c52e5f5acc0df9fd2d20051c63b89305bdc13276f237a6
+hyprpicker 0.4.8 yes https://github.com/hyprwm/hyprpicker/archive/refs/tags/v0.4.8.tar.gz b3c1714d25bed3a1d59b813a7c59156a7c55f1f1cf2bea2306ba6b01cf8d49a7
+cpptrace 1.0.4 yes https://github.com/jeremy-rifkin/cpptrace/archive/refs/tags/v1.0.4.tar.gz 5c9f5b301e903714a4d01f1057b9543fa540f7bfcc5e3f8bd1748e652e24f9ea -DBUILD_SHARED_LIBS=ON -DCPPTRACE_UNWIND_WITH_LIBUNWIND=ON -DCPPTRACE_USE_EXTERNAL_LIBDWARF=ON -DCPPTRACE_FIND_LIBDWARF_WITH_PKGCONFIG=ON -DCPPTRACE_USE_EXTERNAL_ZSTD=ON
+quickshell 0.3.2 yes https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.2.tar.gz 946a27e2a276917a03c1079e5c60971af84ece73088c3661dee455d92eb420f7 -DDISTRIBUTOR=niwaniwa -DGIT_REVISION=4f508be500dea6e5732cc3d50382a0048b17e7b1 -DINSTALL_QML_PREFIX=lib64/qt6/qml -DX11=OFF -DI3=OFF -DI3_IPC=OFF

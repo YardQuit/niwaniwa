@@ -1,13 +1,22 @@
-# Myimage
+# Niwaniwa
 
-A template for building your own bootable container image (a "bootc" image):
-a full operating system defined by a `Containerfile`, built by GitHub Actions,
-published to `ghcr.io`, and installed with `bootc switch` or from an ISO.
+Niwaniwa is a Fedora Atomic desktop, delivered as a bootable container image
+(a "bootc" image). It runs [Hyprland](https://hypr.land) with a
+[QuickShell](https://quickshell.org) top bar and dock, and keybindings that
+follow Omarchy's. The whole system is defined by a `Containerfile`, built by
+GitHub Actions, published to `ghcr.io`, and installed with `bootc switch` or
+from an ISO.
+
+It started as a template for bootc images and still runs on that machinery:
+the build, the signing, the rename script and the tests below are the
+template's. The desktop is added on top, starting from `fedora-bootc` rather
+than from one of Fedora's ready-made desktops, with Hyprland and QuickShell
+built from source in the image build.
 
 It is for **RPM-based** bases: `build_files/build.sh` installs with `dnf5` or
-`dnf` and records what arrived with `rpm`. Fedora and CentOS Stream are what it
-is built and tested on - the full list is under
-[What you need](#what-you-need).
+`dnf` and records what arrived with `rpm`. Fedora is what it is built and
+tested on, and the template side also covers CentOS Stream - the full list is
+under [What you need](#what-you-need).
 
 Everything here is plain YAML, TOML and Bash - no build tool to install, no
 generated files, nothing hidden.
@@ -15,6 +24,9 @@ generated files, nothing hidden.
 <!-- toc -->
 
 - [What you get out of the box](#what-you-get-out-of-the-box)
+- [The desktop](#the-desktop)
+- [Keybindings](#keybindings)
+- [Packages built from source](#packages-built-from-source)
 - [What you need](#what-you-need)
 - [Quick start](#quick-start)
 - [What each file does](#what-each-file-does)
@@ -29,7 +41,6 @@ generated files, nothing hidden.
 - [What an image-based system buys you](#what-an-image-based-system-buys-you)
 - [Recovering from a bad change](#recovering-from-a-bad-change)
 - [Updating from the template](#updating-from-the-template)
-- [Emacs and Donkey](#emacs-and-donkey)
 - [Signing (required)](#signing-required)
   - [Verifying updates on the running system](#verifying-updates-on-the-running-system)
   - [Building without signatures](#building-without-signatures)
@@ -42,13 +53,18 @@ generated files, nothing hidden.
 
 ## What you get out of the box
 
-The template is not an empty shell - it builds a usable desktop image as it
-stands, and every default below is a plain, commented line in
-`build_files/build.sh` or `build_files/rpm_packages` that you can delete:
+The image builds a usable desktop as it stands, and every default below is a
+plain, commented line in `build_files/build.sh` or `build_files/rpm_packages`
+that you can delete:
 
+- **A Hyprland desktop.** A login screen, a session with a top bar and a dock,
+  and a set of keybindings - see "The desktop" below.
+- **Hyprland and QuickShell built from source.** Fedora does not package them,
+  so the image build compiles them from pinned release tarballs - see
+  "Packages built from source" below.
 - **A graphical boot.** plymouth, plus the `rhgb quiet` kernel arguments, plus
   an initramfs that actually contains plymouth - see "Graphical boot" below.
-  This works even on `fedora-bootc`, which ships none of the three.
+  `fedora-bootc` ships none of the three.
 - **Automatic updates, staged not applied.** `bootc-fetch-apply-updates.timer`
   is enabled, with a drop-in that removes `--apply`, so a new image downloads
   quietly and goes live at your next reboot. Nothing reboots under you.
@@ -62,20 +78,14 @@ stands, and every default below is a plain, commented line in
   nothing changes.
 - **No sleep with the lid closed while docked.** A logind drop-in
   (`build_files/sysfiles/usr/lib/systemd/logind.conf.d/10-lid-docked.conf`)
-  ignores the lid when the laptop is docked or on mains power, and a GNOME
-  default stops idle suspend on mains power, so you can keep working on an
-  external screen. On battery, closing the lid still suspends.
-- **Emacs with Donkey modal editing, the Ao theme and Garamond.** Every new
-  user account starts with a ready-made XDG-native Emacs configuration
-  ([Donkey](https://github.com/YardQuit/donkey) enabled,
-  [Ao](https://github.com/YardQuit/ao) dark loaded,
-  [Garamond](https://github.com/YardQuit/garamond) reading the sentence
-  spacing documents declare, `~/.emacs.d` never created) - see "Emacs and
-  Donkey" below.
-- **A sensible package set** - `bat`, `btop`, `distrobox`, `fastfetch`, `fzf`,
-  `helix`, `htop`, `neovim`, `podman-compose`, `ripgrep`, `tmux`, `zoxide` and
-  a few more, all in one flat alphabetical list.
-
+  ignores the lid when the laptop is docked or on mains power, so you can keep
+  working on an external screen. On battery, closing the lid still suspends.
+- **A desktop package set** in `build_files/rpm_packages` - Alacritty, fuzzel,
+  Nautilus, Firefox, mako, PipeWire, fonts and icon themes, plus command line
+  tools such as `bat`, `btop`, `distrobox`, `fastfetch`, `fzf`, `helix`,
+  `neovim`, `ripgrep`, `tmux` and `zoxide` - all in one flat alphabetical list.
+- **Tuatara, csvdt and facematch.** Our own programs, installed from their
+  newest release on every build - see section 5a of `build.sh`.
 - **The image identifies as itself.** `/etc/os-release` is rebranded with your
   image's name and repository URLs (kept in step by `set-image-name.sh`), so
   About pages and bug-report links point at you, not at the base - see "How
@@ -85,10 +95,183 @@ stands, and every default below is a plain, commented line in
   a cosign key pair, see "Signing" below - and the first build fails until it
   has one.
 
-Commented examples, off by default, cover packages that install into `/opt`
-(1Password, MEGAsync), COPR repos, third-party repos, upstream `curl | sh`
-installers, requiring a YubiKey for `sudo`, and changing the firewalld default
-zone.
+Commented examples, off by default, cover packages that install into `/opt`,
+COPR repos, third-party repos, upstream `curl | sh` installers, requiring a
+YubiKey for `sudo`, and changing the firewalld default zone.
+
+## The desktop
+
+**Session and login.** `greetd` runs the login screen, `tuigreet`, on the
+first virtual terminal (section 8a of `build.sh`). It lists every session in
+`/usr/share/wayland-sessions` and starts Niwaniwa unless you pick another; it
+remembers the last user and session. The session entry is
+`usr/share/wayland-sessions/niwaniwa.desktop`, and it runs `niwaniwa-session`,
+which starts Hyprland with `start-hyprland`. The default boot target is
+`graphical.target`.
+
+**Bar and dock.** The shell is a small QuickShell configuration in
+`/etc/xdg/quickshell/niwaniwa/`, started with `qs -c niwaniwa` when the session
+starts, with one bar and one dock per screen:
+
+| File | Purpose |
+| --- | --- |
+| `shell.qml` | Puts a bar and a dock on every screen. |
+| `Bar.qml` | The top bar: workspaces and the active workspace's layout on the left, the window title in the middle, tray, volume, battery and clock on the right. |
+| `Dock.qml` | The dock: pinned applications, then the applications of any other open windows. A dot marks an application with a window open. |
+| `Theme.qml` | Colours, font and sizes shared by both. A fixed palette for now. |
+
+A copy of that directory in `~/.config/quickshell/niwaniwa/` is used instead of
+the image's. The pinned dock applications are a list near the top of
+`Dock.qml`, so changing them means keeping such a copy.
+
+**Layouts.** Each workspace is either tiled, using Hyprland's dwindle layout,
+or scrolling, where windows sit in a row you scroll along. `Super+L` switches
+the active workspace between the two. The choice is written to
+`~/.local/state/niwaniwa/workspace-layouts` by `niwaniwa-workspace-layout` and
+read back at the next login, so each workspace keeps its layout. There is no
+floating mode: windows are always part of the layout, and a single window can
+be floated with `Super+T`.
+
+**Keybindings.** See [Keybindings](#keybindings) below.
+
+**Your own configuration.** The defaults live in the image, in
+`/usr/share/niwaniwa/hypr/niwaniwa.lua`, and are replaced by every update.
+Yours live in your home directory. On your first login `niwaniwa-session`
+copies a starter file to `~/.config/hypr/hyprland.lua` and never touches it
+again. The starter loads the defaults with one `dofile` line, and your settings
+go after it. Hyprland applies them in order, so a later setting wins: a new
+`hl.config` value replaces the default, and a further `hl.bind` adds a key or
+takes one over. To start from nothing instead of the defaults, delete the
+`dofile` line. The file is Lua, as Hyprland's configuration now is.
+
+## Keybindings
+
+These are the keys every Niwaniwa session starts with. They follow Omarchy's
+where Omarchy has one, so someone coming from Omarchy finds the same keys. They
+are set in `/usr/share/niwaniwa/hypr/niwaniwa.lua`; to change one, add an
+`hl.bind` for the same keys to your `~/.config/hypr/hyprland.lua` (see "Your
+own configuration" above).
+
+**Applications**
+
+| Keys | Action |
+| --- | --- |
+| `Super+Return` | Terminal (Alacritty) |
+| `Super+Space` | Launcher (fuzzel) |
+| `Super+Shift+F` | Files (Nautilus) |
+| `Super+Shift+B` or `Super+Shift+Return` | Browser (Firefox) |
+| `Super+Shift+N` | Editor (Tuatara) |
+
+**Windows**
+
+| Keys | Action |
+| --- | --- |
+| `Super+W` or `Super+Q` | Close the window |
+| `Super+L` or `Super+Alt+L` | Switch the workspace between tiling and scrolling |
+| `Super+J` | Toggle the split direction |
+| `Super+P` | Pseudo-tile the window |
+| `Super+T` | Float or unfloat the window |
+| `Super+F` | Fullscreen |
+| `Super+Alt+F` | Maximise |
+| `Super+Arrows` | Move focus |
+| `Super+Shift+Arrows` | Swap the window with its neighbour |
+| `Super+-` and `Super+=` | Shrink or grow the window sideways |
+| `Super+Shift+-` and `Super+Shift+=` | Shrink or grow the window vertically |
+| `Super+left mouse button` | Drag the window |
+| `Super+right mouse button` | Resize the window |
+| `Alt+Tab`, `Alt+Shift+Tab` | Cycle through windows |
+
+**Workspaces**
+
+| Keys | Action |
+| --- | --- |
+| `Super+1` to `Super+0` | Go to workspace 1 to 10 |
+| `Super+Shift+1` to `Super+Shift+0` | Move the window to workspace 1 to 10 |
+| `Super+Tab`, `Super+Shift+Tab` | Next or previous workspace |
+| `Super+scroll wheel` | Next or previous workspace |
+| `Super+Ctrl+Tab` | Back to the previous workspace |
+| `Super+S` | Show or hide the scratchpad |
+| `Super+Alt+S` | Send the window to the scratchpad |
+| Three-finger horizontal swipe | Next or previous workspace |
+
+**Session and screenshots**
+
+| Keys | Action |
+| --- | --- |
+| `Super+Escape` | Lock the screen (hyprlock) |
+| `Super+Shift+Escape` | Exit Hyprland |
+| `Print` | Screenshot of a region, to the clipboard |
+| `Shift+Print` | Screenshot of the screen, to `~/Pictures` |
+
+**Media and hardware keys.** These also work on the lock screen.
+
+| Keys | Action |
+| --- | --- |
+| Volume up and down | Volume in 5% steps, held down to repeat |
+| Mute | Mute or unmute the speakers |
+| Microphone mute | Mute or unmute the microphone |
+| Brightness up and down | Screen brightness in 5% steps, held down to repeat |
+| Play, Pause, Next, Previous | Control the playing media (playerctl) |
+
+## Packages built from source
+
+Hyprland and QuickShell are not in Fedora, and neither are several libraries
+they need. The image builds them itself, in a separate stage of the
+`Containerfile` called `packages-build`, then installs the finished RPMs in section
+3a of `build.sh` and checks that each program starts and that no library is
+missing. Compilers and `-devel` packages stay in that stage and never reach the
+image.
+
+What is in `packages/`:
+
+| File | Purpose |
+| --- | --- |
+| `sources` | The pin file: one line per package, in build order. |
+| `build-requires` | The Fedora packages the builder stage installs to compile everything. |
+| `cmake-project.spec` | One generic RPM spec for every CMake project. It also splits out a `-devel` package, so later packages can build against earlier ones. |
+| `build-rpms.sh` | Downloads, checks, builds and installs each package. |
+
+Each line of `sources` has these fields, separated by spaces:
+
+| Field | Meaning |
+| --- | --- |
+| name | The RPM's name. |
+| version | The upstream release, without a leading `v`. |
+| image | `yes` if the package goes into the image, `no` if it is only needed to build the ones after it. |
+| url | The release tarball. |
+| sha256 | The tarball's checksum, verified before anything is unpacked. |
+| flags | Any number of extra CMake options, one word each. Optional. |
+
+A package can use anything listed above it, so order matters. Everything here
+is pinned to a version and a hash. Our own programs (section 5a) are the
+exception: they follow their newest release.
+
+The build runs in two steps. `build-rpms.sh fetch` downloads and verifies every
+tarball, and is the only step with a network. `build-rpms.sh build` then runs
+with `--network=none`, so a build that tries to fetch something more fails
+instead of pulling in an unpinned dependency. It installs each package into the
+builder as it goes, and copies the ones marked `yes` to `/rpms`.
+
+Finished RPMs are cached in a build cache mount. A package is rebuilt only when
+something that went into it changed: its line in `sources`, the spec, the list
+of build requirements, the builder's Qt version (QuickShell uses Qt's private
+interface) or the package before it. A change near the end of `sources`
+therefore rebuilds only what follows it. To add a package, add a line in the
+right place, with the checksum of its tarball, and add whatever it needs to
+`build-requires`.
+
+In CI the finished RPMs are also published, as a small image of their own:
+`ghcr.io/<owner>/niwaniwa-packages:<key>`. The key comes from
+`scripts/packages-key.sh` and changes when any file in `packages/` changes or
+Fedora ships a new Qt. The daily build works out the key first. If that image
+exists, it pulls it and skips the compile, which would otherwise take most of
+an hour. If not, it compiles the packages and publishes them for the next run.
+The `Containerfile` takes the image as `--build-arg PACKAGES_IMAGE=...`;
+without it, as in a local build, the RPMs come from the `packages` stage.
+
+A daily job that checks for new upstream releases, edits `sources` and tests
+the result is planned. It does not exist yet, so versions are moved by hand for
+now.
 
 ## What you need
 
@@ -105,11 +288,11 @@ Fedora and CentOS and nowhere else. Container and disk images are not affected.
 
 | Base | Status |
 | --- | --- |
-| `quay.io/fedora-ostree-desktops/*` - `silverblue`, `kinoite`, `cosmic-atomic`, `sway-atomic`, `xfce-atomic`, `budgie-atomic`, `lxqt-atomic`, `base-atomic` | the default (`silverblue`); built and tested |
-| `quay.io/fedora/fedora-bootc` | built and tested |
-| `quay.io/centos-bootc/centos-bootc` | built and tested. Its repositories carry a different package set - 16 of the 21 names in `rpm_packages` do not exist there - so expect to reconcile that list rather than inherit it |
-| `quay.io/almalinuxorg/almalinux-bootc:10` | built and tested. Behaves like CentOS Stream, down to the same 16 of 21 missing - it is dnf 4 too. Rocky publishes no bootc image that could be found, on quay or Docker Hub, so it is not listed |
-| `quay.io/hummingbird-community/bootc-os` - Red Hat's Project Hummingbird, itself experimental | built and tested here, after trimming. The machinery is all there (Fedora-derived, `dnf5`, `rpm`, `dracut`, and `policy.json` already at the `/usr/share` location), but 20 of the 21 names in `rpm_packages` do not arrive, and its repositories carry no `tuned`, `crontabs`, `cronie-anacron` or `plymouth` either - so section 8's `pkg_install` stops until you drop those, and section 9b has nothing to install. Trimmed to that it builds and lints clean. Disk images build; ISOs do not - `bootc-image-builder` has no distro definition for it |
+| `quay.io/fedora/fedora-bootc:45` | the default, set by `BASE_IMAGE` in the `Containerfile`; built and tested |
+| `quay.io/fedora-ostree-desktops/*` - `silverblue`, `kinoite`, `cosmic-atomic`, `sway-atomic`, `xfce-atomic`, `budgie-atomic`, `lxqt-atomic`, `base-atomic` | built and tested before Niwaniwa moved to `fedora-bootc`. They bring a desktop of their own, which is not wanted here |
+| `quay.io/centos-bootc/centos-bootc` | built and tested. Its repositories carry a different package set, so expect to reconcile `rpm_packages` rather than inherit it, and the packages built from source need Fedora's libraries |
+| `quay.io/almalinuxorg/almalinux-bootc:10` | built and tested. Behaves like CentOS Stream, and is dnf 4 too. Rocky publishes no bootc image that could be found, on quay or Docker Hub, so it is not listed |
+| `quay.io/hummingbird-community/bootc-os` - Red Hat's Project Hummingbird, itself experimental | built and tested here, after trimming. The machinery is all there (Fedora-derived, `dnf5`, `rpm`, `dracut`, and `policy.json` already at the `/usr/share` location), but nearly every name in `rpm_packages` does not arrive, and its repositories carry no `tuned`, `crontabs`, `cronie-anacron` or `plymouth` either - so section 8's `pkg_install` stops until you drop those, and section 9b has nothing to install. Trimmed to that it builds and lints clean. Disk images build; ISOs do not - `bootc-image-builder` has no distro definition for it |
 
 Red Hat's `rhel-bootc` images are left out on purpose. They would work - same
 dnf, rpm and dracut - but they need a subscription to pull and an entitlement
@@ -133,7 +316,7 @@ entirely.
 2. Set the name of your image (and your GitHub user or organisation):
 
    ```bash
-   ./scripts/set-image-name.sh mydesktop myorg
+   ./scripts/set-image-name.sh mydesktop yardquit
    ```
 
    The second argument is your GitHub account or organisation handle - the part
@@ -144,16 +327,16 @@ entirely.
 
    | form | where | example |
    | --- | --- | --- |
-   | lowercase | every image reference - registries reject uppercase | `ghcr.io/myorg/myimage` |
-   | Capitalised | prose, this README's title | `Myimage` |
-   | UPPERCASE | the ISO filename | `Fedora-MYIMAGE-Atomic-44….iso` |
+   | lowercase | every image reference - registries reject uppercase | `ghcr.io/yardquit/niwaniwa` |
+   | Capitalised | prose, this README's title | `Niwaniwa` |
+   | UPPERCASE | the ISO filename | `Fedora-NIWANIWA-Atomic-45….iso` |
 
    The owner is always lowercased. One caveat: renaming is a whole-word text
    substitution across the repository, README prose included, so avoid naming
    your image after an ordinary English word that appears here. The script
    refuses what would corrupt a later rename, listing the collisions it
    found: an image name that already appears in the build-critical files
-   (`donkey`, `emacs`, `build` and the like), an owner that appears anywhere
+   (`build` and the like), an owner that appears anywhere
    in the rewritten files - README prose included, since the owner
    substitution rewrites prose too - and a name and owner that overlap each
    other as whole words.
@@ -168,10 +351,10 @@ entirely.
 
    Then add the contents of `cosign.key` as a repository secret named
    `SIGNING_SECRET`.
-4. Choose a base image in `Containerfile`, and list the packages you want in
-   `build_files/rpm_packages`.
+4. Choose a base image (`BASE_IMAGE` at the top of `Containerfile`), and list
+   the packages you want in `build_files/rpm_packages`.
 5. Commit and push to your default branch. The build workflow triggers on
-   `main` and `master` and publishes `ghcr.io/myorg/mydesktop:latest` from
+   `main` and `master` and publishes `ghcr.io/yardquit/mydesktop:latest` from
    whichever is your repository's default; if yours is named something else,
    add it to the two branch lists in `.github/workflows/build.yml`. The ISO
    workflow is manual, and `checks.yml` runs on every branch, so neither needs
@@ -179,12 +362,12 @@ entirely.
 6. On the machine you want to run it:
 
    ```bash
-   sudo bootc switch ghcr.io/myorg/mydesktop:latest
+   sudo bootc switch ghcr.io/yardquit/mydesktop:latest
    systemctl reboot
    ```
 
    From an existing `rpm-ostree` system, use
-   `rpm-ostree rebase ostree-unverified-registry:ghcr.io/myorg/mydesktop:latest`
+   `rpm-ostree rebase ostree-unverified-registry:ghcr.io/yardquit/mydesktop:latest`
    instead.
 
    The `unverified` in that refspec is deliberate, and it is not a gap in the
@@ -218,12 +401,18 @@ rides the newest, so it can never be pruned away. Change
 
 | File | Purpose |
 | --- | --- |
-| `Containerfile` | The image recipe: which base image, and to run `build.sh`. |
-| `build_files/build.sh` | Everything done inside the image: copy files, install packages, enable services. |
-| `build_files/rpm_packages` | The package list, one per line. Comments allowed. |
+| `Containerfile` | The image recipe: the base image, the `packages` stage that builds source packages, and a run of `build.sh`. |
+| `build_files/build.sh` | Everything done inside the image: copy files, install packages (including the ones built from source), enable services, set up the login screen. |
+| `packages/` | Packages built from source: `sources` (the pin file), `build-requires`, `cmake-project.spec` and `build-rpms.sh`. See "Packages built from source". |
+| `build_files/rpm_packages` | The desktop's Fedora packages, one per line. Comments allowed. |
 | `build_files/cosign.pub` | Your signing public key - you add this; updates are verified against it. |
 | `build_files/sysfiles/` | Files copied into the image, mirroring the real layout (`sysfiles/etc/foo` -> `/etc/foo`). |
-| `build_files/sysfiles/etc/skel/.config/emacs/` | Default per-user Emacs configuration, seeded into every new user account. |
+| `build_files/sysfiles/usr/bin/niwaniwa-session` | Starts the desktop: writes your starter Hyprland file on first login, then runs Hyprland. |
+| `build_files/sysfiles/usr/bin/niwaniwa-workspace-layout` | Switches a workspace between tiling and scrolling, and remembers the choice. |
+| `build_files/sysfiles/usr/share/niwaniwa/hypr/niwaniwa.lua` | The desktop's Hyprland defaults and keybindings. Replaced by updates. |
+| `build_files/sysfiles/usr/share/niwaniwa/hypr/hyprland.lua` | The starter file copied to `~/.config/hypr/` on first login. |
+| `build_files/sysfiles/usr/share/wayland-sessions/niwaniwa.desktop` | The session entry the login screen lists. |
+| `build_files/sysfiles/etc/xdg/quickshell/niwaniwa/` | The QuickShell bar, dock and theme (`*.qml`). |
 | `build_files/sysfiles/usr/lib/tmpfiles.d/10-image-var-dirs.conf` | Recreates the `/var` directories the installed packages expect, on every boot. |
 | `build_files/sysfiles/usr/lib/bootc/kargs.d/00-graphical-boot.toml` | Kernel arguments (`rhgb quiet`) so plymouth draws a boot splash. |
 | `build_files/sysfiles/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/10-stage-only.conf` | Makes the update timer stage updates without rebooting. |
@@ -245,9 +434,8 @@ rides the newest, so it can never be pruned away. Change
 **Optional features in `build.sh`** - the file is one commented script, and
 anything you can switch on is switched on the same way: uncomment every line
 between a pair of `# ----` rulers. Everything that feature needs is inside
-them, including steps that belong to another section - the 1Password block
-carries section 2's `/opt` fix rather than sending you back for it - so there
-is never a second place to remember. A lone commented command has no rulers,
+them, including steps that belong to another section, so there is never a
+second place to remember. A lone commented command has no rulers,
 because a single line cannot be half-enabled.
 
 **Packages** - add them to `build_files/rpm_packages`, one per line. It is one
@@ -301,8 +489,9 @@ becomes `/etc/motd.d/10-welcome`.
 commented example for each of these (COPR repos, RPMs from a URL, `systemctl
 enable`, editing config files with `sed`).
 
-**A different base** - change the second `FROM` line in `Containerfile`. The
-file lists the common Fedora and CentOS options.
+**A different base** - change `BASE_IMAGE` at the top of `Containerfile`. The
+file lists the common Fedora and CentOS options. The packages built from source
+are built on the same base, so they always match its libraries.
 
 Two things are worth knowing when you write build steps:
 
@@ -341,10 +530,6 @@ image where `bootc upgrade` manages it. Uncomment it if you need such a
 package. The trade-off is that `/opt` becomes read-only on the running system,
 so you can no longer put files there by hand.
 
-Sections 2a and 2b right below it are complete worked examples - 1Password and
-MEGAsync, both installed straight from a "latest" URL with no repository -
-which you can enable by uncommenting them.
-
 If the application also wants to write inside its own directory, move that
 directory to `/var` and leave a symlink behind - the approach the bootc
 documentation recommends:
@@ -374,13 +559,13 @@ rename the image already identifies as yours (delete the section to keep the
 base's identity instead):
 
 ```
-VERSION="44.20260819.0 (MYIMAGE Atomic)"
-PRETTY_NAME="Fedora Linux 44.20260819.0 (MYIMAGE Atomic)"
-VARIANT="MYIMAGE Atomic"
-VARIANT_ID=myimage-atomic
-IMAGE_ID=myimage
-IMAGE_VERSION="44.20260819.0"
-DEFAULT_HOSTNAME="myimage"
+VERSION="45.20260819.0 (NIWANIWA Atomic)"
+PRETTY_NAME="Fedora Linux 45.20260819.0 (NIWANIWA Atomic)"
+VARIANT="NIWANIWA Atomic"
+VARIANT_ID=niwaniwa-atomic
+IMAGE_ID=niwaniwa
+IMAGE_VERSION="45.20260819.0"
+DEFAULT_HOSTNAME="niwaniwa"
 HOME_URL / DOCUMENTATION_URL / SUPPORT_URL / BUG_REPORT_URL -> your repository
 ```
 
@@ -404,7 +589,7 @@ CI derives from them is unaffected.
 ## Building locally
 
 ```bash
-./scripts/build.sh                  # localhost/myimage:latest
+./scripts/build.sh                  # localhost/niwaniwa:latest
 ./scripts/build-disk.sh iso         # installer ISO   -> ./output/
 ./scripts/build-disk.sh qcow2       # VM disk image   -> ./output/
 ```
@@ -535,8 +720,8 @@ The ISO is named after what is inside the image rather than after anything
 hardcoded, so changing the base in the `Containerfile` renames it by itself:
 
 ```
-Fedora-MYIMAGE-Atomic-44.20260819.0.iso     # from a Fedora base
-CentOS-MYIMAGE-Atomic-10.iso                # from a CentOS Stream base
+Fedora-NIWANIWA-Atomic-45.20260819.0.iso     # from a Fedora base
+CentOS-NIWANIWA-Atomic-10.iso                # from a CentOS Stream base
 ```
 
 The distribution and version come from the image's `/etc/os-release`, and the
@@ -691,7 +876,7 @@ When a fix lands in the template and you want it, copy the file down and run
 the rename again with the values you already use:
 
 ```bash
-./scripts/set-image-name.sh mydesktop myorg   # the same values as before
+./scripts/set-image-name.sh mydesktop yardquit   # the same values as before
 ```
 
 <!-- template-literals -->
@@ -727,95 +912,6 @@ have both changed and you want both. That is still a diff you read yourself -
 but it will be about the change you came for, not about names.
 
 <!-- /template-literals -->
-
-## Emacs and Donkey
-
-`emacs` is in `rpm_packages`, and every user account created on the machine
-starts with a ready-made configuration, seeded from `/etc/skel`:
-
-| File | Purpose |
-| --- | --- |
-| `~/.config/emacs/init.el` | Bootstrap only: loads `config.el` and receives the blocks Customize writes. Not meant to be edited by hand. |
-| `~/.config/emacs/config.el` | The configuration you edit. |
-| `~/.config/emacs/donkey/donkey.el` | [Donkey](https://github.com/YardQuit/donkey), compiled, loaded and enabled from `config.el`. |
-| `~/.config/emacs/ao/ao-theme.el` | [Ao](https://github.com/YardQuit/ao), with `ao-dark-theme.el` and `ao-light-theme.el` beside it; compiled and loaded from `config.el`, dark variant enabled. |
-| `~/.config/emacs/garamond/garamond.el` | [Garamond](https://github.com/YardQuit/garamond), compiled, loaded and enabled from `config.el`. |
-
-[Donkey](https://github.com/YardQuit/donkey) is an opinionated modal editing
-minor-mode that layers on top of stock Emacs rather than replacing it. It is
-enabled by default in every buffer; see the
-[Donkey README](https://github.com/YardQuit/donkey#readme) for usage
-instructions, the default keybindings and how to customise them - or run
-`M-x donkey-tutor` inside Emacs for the interactive tutor.
-[Ao](https://github.com/YardQuit/ao) is a dark and a light theme built from
-one palette; the dark variant is loaded at startup and `M-x ao-theme-toggle`
-switches to the light one and back.
-[Garamond](https://github.com/YardQuit/garamond) keeps sentence spacing in
-the document rather than in your config: a file that declares one or two
-spaces after a full stop is followed, one that declares nothing is left
-alone.
-
-None of the three is packaged in any repo, so section 1a of
-`build_files/build.sh` fetches their source files at image build time, each
-pinned to a commit and verified against a sha256 - they are executable elisp
-that lands in every user account, so the fetch is tamper-evident rather than
-tracking a branch. To move to a newer release, the comment there shows both
-steps: `git ls-remote` to look up the commit you want, and a `curl |
-sha256sum` line to compute the hash of each file at that commit.
-
-`config.el` installs each of them the way its README installs from a clone:
-a `use-package` block whose `:init` byte-compiles the file when the `.elc`
-beside it is missing or older than the `.el`, then loads the compiled copy.
-The first Emacs start in a new account therefore compiles all five files
-(well under a second) and the echo area says so - `donkey 1.14.1 loaded
-compiled, recompiled in 0.17s` - after which every start loads the `.elc`.
-Compiling matters here because Donkey and Garamond run from hooks on every
-keystroke, and because a `.elc` is what Emacs's native compiler picks up in
-the background; a `.el` loaded from source never is. To remove one of the
-three but keep Emacs, delete its `use-package` block in `config.el` and its
-`skel_fetch` line(s) in section 1a; to remove Emacs altogether, also drop
-`emacs` from `rpm_packages`.
-
-Three things are deliberate about the layout:
-
-- **`~/.emacs.d` is never created - on an account that starts with this
-  configuration.** Because `~/.config/emacs` exists before the first Emacs
-  start, Emacs adopts it as its one directory - packages, the
-  `auto-save-list/` session directory and eln-cache land there too (the
-  `#file#` auto-saves themselves sit next to the file being edited, as in
-  stock Emacs). This only works because the build deletes the starter
-  `/etc/skel/.emacs` that Fedora's `emacs-common` package ships: `~/.emacs`
-  outranks `~/.config/emacs`, so left in place it would win in every new
-  account and this configuration would never load. The same applies by
-  hand: a `~/.emacs`, `~/.emacs.el` or `~/.emacs.d` you create yourself
-  takes precedence and disables this configuration, so don't.
-- **Customize output stays out of `config.el`.** `custom-file` is left unset
-  on purpose, which makes Customize save its `custom-set-variables` blocks
-  into `init.el` - machine-written forms in one file, hand-written
-  configuration in the other. Note that Customize's values are applied after
-  `config.el`, so they win when both set the same variable.
-- **`/etc/skel` only reaches new accounts** - ones created after the machine
-  runs this image, the ISO's install-time user included. An account that
-  existed before keeps its home untouched, and there the guarantee above
-  inverts itself: with no `~/.config/emacs` present, Emacs falls back to
-  `~/.emacs` as the init file it would create and `~/.emacs.d` as its
-  directory - the first session makes `~/.emacs.d`, the first Customize save
-  (Donkey's terminal-denylist command is one) writes `~/.emacs`, and once
-  either exists it permanently outranks `~/.config/emacs`. To move such an
-  account onto this configuration, salvage anything you keep in those files,
-  then:
-
-  ```bash
-  rm -rf ~/.emacs ~/.emacs.el ~/.emacs.d
-  cp -r /etc/skel/.config/emacs ~/.config/
-  ```
-
-  The next Emacs start adopts `~/.config/emacs` and nothing recreates the
-  old paths.
-
-`wl-clipboard` is installed alongside, so Donkey's clipboard integration works
-in terminal frames (`emacs -nw`, `emacsclient -t`) on Wayland; graphical Emacs
-does not need it.
 
 ## Signing (required)
 
@@ -856,7 +952,7 @@ Others can then verify an image with:
 
 ```bash
 cosign verify --key build_files/cosign.pub \
-  --insecure-ignore-tlog=true ghcr.io/myorg/myimage:latest
+  --insecure-ignore-tlog=true ghcr.io/yardquit/niwaniwa:latest
 ```
 
 `--insecure-ignore-tlog=true` is required, not optional. The signing step
@@ -954,7 +1050,7 @@ cat > policy.json <<'EOF'
   "default": [{ "type": "reject" }],
   "transports": {
     "docker": {
-      "ghcr.io/myorg/myimage": [
+      "ghcr.io/yardquit/niwaniwa": [
         {
           "type": "sigstoreSigned",
           "keyPath": "/tmp/verify/cosign.pub",
@@ -968,12 +1064,12 @@ EOF
 
 cat > registries.d/ghcr.yaml <<'EOF'
 docker:
-  ghcr.io/myorg/myimage:
+  ghcr.io/yardquit/niwaniwa:
     use-sigstore-attachments: true
 EOF
 
 skopeo --policy policy.json --registries.d registries.d \
-  copy docker://ghcr.io/myorg/myimage:latest dir:./copy
+  copy docker://ghcr.io/yardquit/niwaniwa:latest dir:./copy
 ```
 
 An unsigned image, one signed with a different key, or one whose signature the
@@ -1012,8 +1108,9 @@ plain `fedora-bootc` base has none of them:
 2. plymouth *inside the initramfs*. This is the part that catches people out:
    the initramfs is prebuilt in the base image, and layering a package on top
    does not change it. Section 9b of `build_files/build.sh` regenerates it with
-   `dracut` - but only if the base has not already done it, so on a desktop base
-   such as Silverblue or COSMIC nothing is rebuilt and no build time is spent.
+   `dracut` - but only if the base has not already done it, so on a base that
+   already has it, such as Silverblue or COSMIC, nothing is rebuilt and no build
+   time is spent.
 3. the `rhgb` kernel argument, shipped as
    `build_files/sysfiles/usr/lib/bootc/kargs.d/00-graphical-boot.toml` and
    applied by `bootc` when the image is installed or switched to. `bootc

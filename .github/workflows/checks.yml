@@ -85,7 +85,7 @@ jobs:
           # glob must vanish rather than reach ShellCheck as a literal path
           # that does not exist.
           shopt -s nullglob
-          files=(build_files/build.sh scripts/*.sh tests/*.sh)
+          files=(build_files/build.sh scripts/*.sh tests/*.sh packages/*.sh build_files/sysfiles/usr/bin/*)
           shellcheck --severity=warning --exclude=SC1090 "${files[@]}"
 
       # None of these files is read by anything until much later: the workflows

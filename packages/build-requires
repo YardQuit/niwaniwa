@@ -1,0 +1,77 @@
+# Fedora packages the builder stage needs to build everything in
+# packages/sources. One per line, sorted; # and blank lines are ignored.
+# None of these reaches the image: the image installs only the built RPMs,
+# and dnf pulls in their runtime libraries from rpm's automatic requirements.
+#
+# udis86-devel is left out on purpose: Hyprland then uses the fork bundled in
+# its release tarball, which its developers keep because Fedora's is too old.
+
+abseil-cpp-devel
+cairo-devel
+cli11-devel
+cmake
+file-devel
+gcc-c++
+glib2-devel
+glslang-devel
+hwdata-devel
+iniparser-devel
+jemalloc-devel
+lcms2-devel
+libcanberra-devel
+libdisplay-info-devel
+libdrm-devel
+libdwarf-devel
+libei-devel
+libeis-devel
+libffi-devel
+libglvnd-devel
+libheif-devel
+libinput-devel
+libjpeg-turbo-devel
+libjxl-devel
+libpng-devel
+librsvg2-devel
+libseat-devel
+libunwind-devel
+libuuid-devel
+libwebp-devel
+libXcursor-devel
+libxcb-devel
+libxkbcommon-devel
+libzip-devel
+libzstd-devel
+lua-devel
+mesa-libEGL-devel
+mesa-libgbm-devel
+muParser-devel
+ninja-build
+pam-devel
+pango-devel
+pipewire-devel
+pixman-devel
+pkgconf-pkg-config
+polkit-devel
+pugixml-devel
+python3
+qt6-qtbase-devel
+qt6-qtbase-private-devel
+qt6-qtdeclarative-devel
+qt6-qtshadertools-devel
+qt6-qtsvg-devel
+qt6-qtwayland-devel
+re2-devel
+readline-devel
+rpm-build
+sdbus-cpp-devel
+spirv-tools
+systemd-devel
+systemd-rpm-macros
+tomlplusplus-devel
+vulkan-headers
+wayland-devel
+wayland-protocols-devel
+xcb-util-errors-devel
+xcb-util-renderutil-devel
+xcb-util-wm-devel
+xorg-x11-server-Xwayland

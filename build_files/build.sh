@@ -38,87 +38,6 @@ chmod -R +x /etc/cron.daily 2>/dev/null || true
 
 
 #############################################################################
-## 1a. Donkey, Ao and Garamond - Emacs packages, fetched at build time
-#############################################################################
-##
-## None of these is packaged in any repo, so fetch them at build time and
-## seed them through /etc/skel, next to the init.el/config.el that section 1
-## just copied there. Each gets its own directory inside the user's Emacs
-## directory - donkey/donkey.el, ao/ao-theme.el (with the ao-dark-theme.el
-## and ao-light-theme.el variants beside it) and garamond/garamond.el. Only
-## the source is shipped: config.el byte-compiles each file on the first
-## Emacs start and loads the compiled copy from then on, the way every one
-## of their READMEs installs from a clone.
-##
-## Every fetch is pinned to a commit and checked against a hash: these
-## files are executable elisp that ends up in every account on every
-## machine running the image, and a moved tag or a compromised branch would
-## otherwise walk straight in. The cost is that nothing updates by itself -
-## to move to a newer release, look up the commit you want (ls-remote
-## answers for a branch or a tag), hash every file of that package at that
-## commit, and put the values below. For Donkey:
-##
-##   COMMIT=$(git ls-remote https://github.com/YardQuit/donkey master | awk '{print $1}')
-##   echo $COMMIT; curl -fsSL https://raw.githubusercontent.com/YardQuit/donkey/$COMMIT/donkey.el | sha256sum
-
-DONKEY_COMMIT="9f172d436ccc352a7240c79f66eec93d6b9a9b31"     # 1.15.0
-DONKEY_SHA256="1305fd0b1e7daf9a2180b7d4686546a2b57359c4fd4405ba1ac855686b3d99c1"
-
-## Ao has no release tags yet, so it is pinned to a commit on master; the
-## comment says when that commit was current.
-
-AO_COMMIT="cd76290a6ebb7336d136d348d298a9b793cf4e3b"         # master, 2026-09-20
-AO_THEME_SHA256="053f50ea5e806139611dc8b76db29f456c5ec20b0af320e969d9d9b1f50657cc"
-AO_DARK_SHA256="d8c3d03344e98701111f64db0ed5e9fb564ea799cf2f0813f39d0751a0f5928d"
-AO_LIGHT_SHA256="37596b822ba07964c1c1f97c002ed83d72f268a42bdd88adb32ebee749007d28"
-
-##   COMMIT=$(git ls-remote https://github.com/YardQuit/garamond master | awk '{print $1}')
-##   echo $COMMIT; curl -fsSL https://raw.githubusercontent.com/YardQuit/garamond/$COMMIT/garamond.el | sha256sum
-
-GARAMOND_COMMIT="c02250684306c1cc22ebd1dbb9d2878213864a57"   # 1.0.1
-GARAMOND_SHA256="49780832d6eab4322ce195628c7c92d098e9914daa0a07d1110c399b9ebf7e15"
-
-## Fetch one pinned file into /etc/skel/.config/emacs/<repo>/.
-##
-## The directory is created explicitly: curl's --create-dirs would make it
-## 0750, and /etc/skel content must be world-readable or copying it by hand
-## into an existing account fails (section 1's sysfiles copy ships 0755).
-## curl creates the file with the build's umask - pin its mode the same way,
-## or a hardened builder (umask 027) ships files other users cannot read.
-##
-## --retry absorbs the transient registry blip that would otherwise abort a
-## scheduled CI build; a genuine failure still stops the build once the
-## retries are spent, and a checksum mismatch stops it right here.
-## A stalled transfer is aborted per attempt by --speed-limit/--speed-time
-## (under 1 byte/s for 30 s), which --retry treats as transient like any
-## other failure. --max-time caps each single attempt - it resets on retry,
-## so it bounds nothing overall. --retry-max-time is the real outer bound:
-## once it has passed, no further retries start, and the worst case is that
-## bound plus one attempt. Without it a server dribbling just fast enough to
-## dodge the speed check could hold the build for every retry's full
-## max-time in a row.
-##
-## The owner/repo is spelled out at every call rather than inside the
-## function: scripts/set-image-name.sh recognises these upstream URLs by
-## that literal and leaves the lines alone when the image owner is renamed.
-skel_fetch() {  # $1: owner/repo on GitHub, $2: commit, $3: file, $4: sha256
-    local dir="/etc/skel/.config/emacs/${1#*/}"
-    install -d -m 0755 "${dir}"
-    curl -fL --retry 3 --retry-all-errors --connect-timeout 15 \
-        --speed-limit 1 --speed-time 30 --max-time 120 --retry-max-time 300 \
-        -o "${dir}/$3" "https://raw.githubusercontent.com/$1/$2/$3"
-    chmod 0644 "${dir}/$3"
-    echo "$4  ${dir}/$3" | sha256sum -c -
-}
-
-skel_fetch YardQuit/donkey   "${DONKEY_COMMIT}"   donkey.el         "${DONKEY_SHA256}"
-skel_fetch YardQuit/ao       "${AO_COMMIT}"       ao-theme.el       "${AO_THEME_SHA256}"
-skel_fetch YardQuit/ao       "${AO_COMMIT}"       ao-dark-theme.el  "${AO_DARK_SHA256}"
-skel_fetch YardQuit/ao       "${AO_COMMIT}"       ao-light-theme.el "${AO_LIGHT_SHA256}"
-skel_fetch YardQuit/garamond "${GARAMOND_COMMIT}" garamond.el       "${GARAMOND_SHA256}"
-
-
-#############################################################################
 ## 2. Packages that install into /opt
 #############################################################################
 ##
@@ -136,9 +55,7 @@ skel_fetch YardQuit/garamond "${GARAMOND_COMMIT}" garamond.el       "${GARAMOND_
 ## The trade-off: /opt is then read-only on the running system, so you can no
 ## longer drop files into /opt by hand.
 ##
-## The 1Password and MEGAsync blocks below carry their own copy of these four
-## lines, so enabling one of those needs nothing from here. Uncomment it here
-## when you install some other package that lives in /opt.
+## Uncomment it when you install a package that lives in /opt.
 
 # --- /opt as a real directory: uncomment to the next ruler
 # --------------------------------------------------------------------------
@@ -168,206 +85,6 @@ skel_fetch YardQuit/garamond "${GARAMOND_COMMIT}" garamond.el       "${GARAMOND_
 ## The alternative, if you would rather keep /opt writable, is to leave the
 ## symlink alone and install the application some other way on the running
 ## system (a container, a Flatpak, or a per-machine install).
-
-
-#############################################################################
-## 2a. Example of such a package: 1Password (Fedora)
-#############################################################################
-##
-## Ready to use: uncomment every line between the rulers below, and nothing
-## else in this file has to change. The optional extra further down has rulers
-## of its own.
-##
-## The "-latest" URL always serves the current release, so each image build
-## picks up whatever version is newest at that moment. Nothing is pinned; if you
-## would rather build the same version every time, use the versioned file name
-## instead, e.g. .../x86_64/1password-8.12.32.x86_64.rpm
-##
-## 1Password puts almost all of its files in /opt, which makes it the textbook
-## case for section 2 - so the block below opens with those same four lines,
-## rather than sending you back there to remember them.
-##
-## The package's install scriptlet creates the "onepassword" and
-## "onepassword-mcp" groups if they are missing. A container build has no users,
-## so it allocates them from the human range (1000, 1001) - the same range the
-## first real user gets. Creating them as system groups first means the package
-## reuses them, and the setgid helper binaries end up owned by a system group.
-##
-## groupadd writes them into this image's /etc/group and nowhere else, which
-## "bootc container lint" reports the moment you uncomment the two lines below:
-##
-##   sysusers: Found /etc/group entry without corresponding systemd sysusers.d:
-##     onepassword
-##     onepassword-mcp
-##
-## A warning rather than an error, and worth acting on: /etc is per-deployment
-## and merged on every update, so a group that lives only there is one a future
-## merge can drop - taking the ownership of those setgid binaries with it. The
-## durable half is a file systemd reads from /usr on every boot. Ship it as
-## build_files/sysfiles/usr/lib/sysusers.d/10-onepassword.conf, containing:
-##
-##   g onepassword -
-##   g onepassword-mcp -
-##
-## Both halves, not one or the other: the RPM below wants the groups to exist
-## before it installs, and a sysusers.d file is not read until boot.
-
-# --- 1Password: uncomment every line down to the next ruler
-# --------------------------------------------------------------------------
-# ## /opt has to be a real directory before anything installs into it. The same
-# ## four lines as section 2, and harmless if that block is enabled as well.
-
-# if [ -L /opt ]; then
-#     rm /opt
-#     mkdir /opt
-# fi
-
-# ## System groups, so the package reuses them instead of allocating from the
-# ## human range. Worth pairing with the sysusers.d file described above.
-
-# groupadd -r onepassword
-# groupadd -r onepassword-mcp
-
-# rpm --import https://downloads.1password.com/linux/keys/1password.asc
-# dnf -y install https://downloads.1password.com/linux/rpm/stable/x86_64/1password-latest.rpm
-
-# ## The package drops in a dnf repository for its own auto-updates. An image
-# ## updates when you rebuild it, so the file has no purpose here.
-
-# rm -f /etc/yum.repos.d/1password.repo
-#
-# ## 1Password writes its own ~/.config/autostart entry when "Start at login" is
-# ## turned on in its settings. This one is here so that it does not have to be.
-# ## --silent is the app's own flag - its CLI defines it as "open to the system
-# ## tray without showing the main window" - and the path is the one the package's
-# ## own .desktop uses. Same /etc/xdg/autostart reasoning as the MEGAsync and
-# ## Trayscale blocks.
-# install -d -m 0755 /etc/xdg/autostart
-# cat > /etc/xdg/autostart/1password.desktop <<'DESKTOP'
-# [Desktop Entry]
-# Type=Application
-# Name=1Password
-# Icon=1password
-# Exec=sh -c "sleep 5; exec /opt/1Password/1password --silent 2>/dev/null"
-# Terminal=false
-# X-GNOME-Autostart-enabled=true
-# DESKTOP
-# chmod 0644 /etc/xdg/autostart/1password.desktop
-# --------------------------------------------------------------------------
-
-## Two things the package's install step does that are worth knowing about:
-##
-##  * It writes /usr/share/polkit-1/actions/com.1password.1Password.policy from
-##    a template, filling in the human users it finds in /etc/passwd. A
-##    container build has none, so the list comes out empty. Only two of the
-##    three actions in that file use the list - "authorize CLI" and "authorize
-##    SSH agent" - so the browser and CLI integrations and the SSH agent are
-##    what suffer; unlocking the app itself does not use it and works either
-##    way.
-##
-##    Only if you use those integrations: install the image once, copy
-##    /opt/1Password/com.1password.1Password.policy.tpl out of it, replace
-##    ${POLICY_OWNERS} with "unix-user:yourname", save the result as
-##    build_files/sysfiles/usr/share/polkit-1/actions/com.1password.1Password.policy
-##    and uncomment the command below. It has to run here rather than in
-##    section 1, which happens before the package is installed and would be
-##    overwritten by it.
-##
-##    Leave the command commented out if you have not created that file: the
-##    build stops on a missing source.
-
-# --- 1Password, optional: the polkit policy from your own file
-# --------------------------------------------------------------------------
-# install -Dm0644 \
-#     /ctx/sysfiles/usr/share/polkit-1/actions/com.1password.1Password.policy \
-#     /usr/share/polkit-1/actions/com.1password.1Password.policy
-# --------------------------------------------------------------------------
-
-##  * It creates the "onepassword" and "onepassword-mcp" groups, sets the setgid
-##    bit on two helper binaries and the setuid bit on chrome-sandbox. That all
-##    happens during the build and travels in the image, which is what you want.
-
-
-#############################################################################
-## 2b. Example of such a package: MEGAsync (Fedora)
-#############################################################################
-##
-## Ready to use: uncomment every line between the rulers below, and nothing
-## else in this file has to change. The command-line client further down has
-## rulers of its own.
-##
-## Same idea as 1Password, with one wrinkle: the download URL names the Fedora
-## release, so it has to be kept in step with the FROM line in the Containerfile.
-## There is no build for a Fedora release until MEGA publishes one, and the
-## build fails loudly if you point at one that does not exist yet.
-##
-## MEGAsync puts its bundled ffmpeg libraries in /opt/megasync/lib, so it needs
-## section 2's /opt fix - the block below opens with it. Without that, the
-## application installs but its libraries disappear on the first upgrade, which
-## looks like a broken app rather than a missing one.
-##
-## MEGAsync's %post scriptlet cannot succeed inside an image build, and neither
-## of the two things it does is wanted here. It moves /var/lib/rpm/.rpm.lock
-## aside to run a nested "rpm --import" for MEGA's key - ostree bases keep the
-## rpm database in /usr/share/rpm and have no /var/lib/rpm at all, so the lock is
-## not where it looks and the import fails. It then calls sysctl to raise
-## fs.inotify.max_user_watches, which is denied in an unprivileged build.
-##
-## rpm still installs the package when %post fails, but dnf reports the whole
-## transaction as failed and exits non-zero, which would abort the build. So
-## tolerate a non-zero exit and assert afterwards that the package really landed
-## - a genuine download or dependency failure still stops the build. The same
-## shape works for any vendor RPM with a scriptlet that misbehaves in a container.
-
-# --- MEGAsync: uncomment every line down to the next ruler
-# --------------------------------------------------------------------------
-# ## /opt has to be a real directory before anything installs into it. The same
-# ## four lines as section 2, and harmless if that block is enabled as well.
-# if [ -L /opt ]; then
-#     rm /opt
-#     mkdir /opt
-# fi
-#
-# dnf -y install https://mega.nz/linux/repo/Fedora_44/x86_64/megasync-Fedora_44.x86_64.rpm \
-#     || echo "megasync: dnf exited non-zero (expected) - verifying"
-# rpm -q megasync
-#
-# ## As with 1Password: a dnf repository for auto-updates, of no use in an image.
-# rm -f /etc/yum.repos.d/megasync.repo
-#
-# ## MEGAsync writes its own ~/.config/autostart entry the first time it is run
-# ## and told to start on login. This one is here so that it does not have to be:
-# ## a fresh account gets the tray client running without anyone opening the
-# ## preferences window first. The same /etc/xdg/autostart reasoning as the
-# ## Tailscale block in section 8, including how to switch it off per account.
-# install -d -m 0755 /etc/xdg/autostart
-# cat > /etc/xdg/autostart/megasync.desktop <<'DESKTOP'
-# [Desktop Entry]
-# Type=Application
-# Name=MEGAsync
-# Icon=mega
-# Exec=sh -c "sleep 5; exec megasync 2>/dev/null"
-# Terminal=false
-# X-GNOME-Autostart-enabled=true
-# DESKTOP
-# chmod 0644 /etc/xdg/autostart/megasync.desktop
-# --------------------------------------------------------------------------
-
-## The inotify limit belongs in a sysctl.d drop-in applied at boot instead, e.g.
-## build_files/sysfiles/usr/lib/sysctl.d/90-megasync-inotify.conf containing:
-##
-##   fs.inotify.max_user_watches = 524288
-
-## The command line client is published the same way, if you prefer it:
-
-# --- MEGAcmd, the command line client, instead of or as well as the above
-# --------------------------------------------------------------------------
-# dnf -y install https://mega.nz/linux/repo/Fedora_44/x86_64/megacmd-Fedora_44.x86_64.rpm
-# --------------------------------------------------------------------------
-
-## Note that MEGAsync is a Qt5 application. On a GNOME or COSMIC image the Qt5
-## libraries are not installed, so expect dnf to pull in a sizeable dependency
-## tree along with it.
 
 
 #############################################################################
@@ -506,17 +223,40 @@ if [ -s /usr/share/image-build/skipped-packages ]; then
     echo "### Recorded in the image at /usr/share/image-build/skipped-packages"
 fi
 
-## Fedora's emacs-common ships a starter /etc/skel/.emacs. It arrives here -
-## after section 1 copied this image's /etc/skel/.config/emacs into place -
-## and ~/.emacs outranks ~/.config/emacs in Emacs's init search, so every
-## account created from this skel (the installer's included) would load the
-## stock file instead: Donkey never enables, and the first session grows an
-## ~/.emacs.d. Remove it so new accounts get the configuration this image
-## actually ships. Harmless when emacs is dropped from rpm_packages.
-rm -f /etc/skel/.emacs
-
 ## Example: install a whole package group instead of single packages
 ## dnf group install --setopt=strict=0 -y cosmic-desktop
+
+
+#############################################################################
+## 3a. Hyprland, QuickShell and the rest, built from source
+#############################################################################
+##
+## The Containerfile's "packages" stage builds everything in packages/sources
+## into RPMs and mounts the ones meant for the image at /rpms. Installing them
+## with dnf, rather than copying files over, lets rpm's automatic requirements
+## pull in each one's runtime libraries from Fedora, and keeps every file owned
+## by a package.
+
+pkg_install /rpms/*.rpm
+
+## A quick check that what was built can run here: each program starts far
+## enough to print its version, and no binary or library from these packages
+## is missing a shared library. A Fedora update that changes a library's
+## version without a rebuild here shows up now instead of at the login screen.
+Hyprland --version
+quickshell --version
+mapfile -t BUILT < <(rpm -qp --qf '%{NAME}\n' /rpms/*.rpm)
+MISSING=$(rpm -ql "${BUILT[@]}" \
+    | grep -E '^/usr/(bin|lib64|libexec)/' \
+    | while read -r f; do
+          [ -f "$f" ] && [ ! -L "$f" ] && [ "$(head -c 4 "$f" | tail -c 3)" = "ELF" ] \
+              && ldd "$f" 2>/dev/null | sed -n "s|^\s*\(.*\) => not found|$f: \1|p"
+      done || true)
+if [ -n "${MISSING}" ]; then
+    echo "### Missing shared libraries:" >&2
+    echo "${MISSING}" >&2
+    exit 1
+fi
 
 
 #############################################################################
@@ -578,27 +318,58 @@ rm -f /etc/skel/.emacs
 ## repository on the finished system.
 ## dnf -y install https://example.com/downloads/some-package.x86_64.rpm
 
-## Sections 2a and 2b are complete, ready-to-uncomment examples of this
-## (1Password and MEGAsync).
-##
-## Both of those import the vendor's key first, so rpm checks the signature
-## before installing. Not every project signs its packages, and dnf says so
-## rather than refusing:
+## Not every project signs its packages, and dnf says so rather than refusing:
 ##
 ##   Warning: skipped OpenPGP checks for 1 package from repository: @commandline
 ##
 ## That is worth reading rather than tuning out: it means nothing vouches for
-## the file except HTTPS to the host it came from. The block below is one of
-## those - there is no key to import, so there is no line importing one.
-##
-## Its URL carries the tag "rpm-release" rather than a version, so the address
-## is fixed and the file behind it moves. Each build takes whatever is current,
-## the same way section 6's installers do.
+## the file except HTTPS to the host it came from.
 
-# --- CSVDT from a GitHub release: uncomment every line down to the next ruler
-# --------------------------------------------------------------------------
-# dnf -y install https://github.com/YardQuit/csvdt/releases/download/rpm-release/csvdt.x86_64.rpm
-# --------------------------------------------------------------------------
+
+#############################################################################
+## 5a. Tuatara, csvdt and facematch
+#############################################################################
+##
+## Our own projects, so they are trusted as they are: every build installs the
+## newest release, with no version or hash pinned here, and the daily rebuild
+## picks up a new release by itself. Everything from outside is pinned instead
+## (packages/sources).
+##
+## github_newest_asset asks GitHub's API for a repository's releases, newest
+## first, and prints the download URL of the first asset whose name matches.
+## The third argument says whether pre-releases count; Tuatara so far has only
+## pre-releases, which /releases/latest would leave out.
+
+github_newest_asset() {  # $1: owner/repo, $2: regex for the asset name, $3: yes|no for pre-releases
+    curl -fsSL --retry 3 "https://api.github.com/repos/$1/releases?per_page=20" \
+        | jq -r --arg re "$2" --arg pre "$3" '
+            [ .[] | select(.draft | not) | select($pre == "yes" or (.prerelease | not)) ]
+            | first | .assets[] | select(.name | test($re)) | .browser_download_url' \
+        | head -n 1
+}
+
+TUATARA_RPM=$(github_newest_asset Tuatara-Editor/tuatara '^tuatara-.*\.x86_64\.rpm$' yes)
+CSVDT_RPM=$(github_newest_asset YardQuit/csvdt '^csvdt-[0-9].*\.x86_64\.rpm$' no)
+pkg_install "${TUATARA_RPM:?no Tuatara RPM found}" "${CSVDT_RPM:?no csvdt RPM found}"
+
+## facematch is released only as an AppImage. It is unpacked here rather than
+## run as one, so the image needs no FUSE for it and nothing is written beside
+## it: the files live read-only under /usr/lib/facematch and a small script on
+## the PATH starts it.
+FACEMATCH_APPIMAGE=$(github_newest_asset YardQuit/facematch '^facematch-x86_64\.AppImage$' no)
+FACEMATCH_TMP=$(mktemp -d)
+curl -fsSL --retry 3 -o "${FACEMATCH_TMP}/facematch.AppImage" "${FACEMATCH_APPIMAGE:?no facematch AppImage found}"
+chmod +x "${FACEMATCH_TMP}/facematch.AppImage"
+(cd "${FACEMATCH_TMP}" && ./facematch.AppImage --appimage-extract >/dev/null)
+rm -rf /usr/lib/facematch
+mv "${FACEMATCH_TMP}/squashfs-root" /usr/lib/facematch
+chmod -R u=rwX,go=rX /usr/lib/facematch
+rm -rf "${FACEMATCH_TMP}"
+cat > /usr/bin/facematch <<'WRAPPER'
+#!/usr/bin/sh
+exec /usr/lib/facematch/AppRun "$@"
+WRAPPER
+chmod 0755 /usr/bin/facematch
 
 
 #############################################################################
@@ -1006,6 +777,31 @@ systemctl mask systemd-remount-fs.service
 
 
 #############################################################################
+## 8a. The login screen and the desktop session
+#############################################################################
+##
+## greetd runs the login screen, tuigreet, on the first virtual terminal. It
+## offers every session in /usr/share/wayland-sessions and starts Niwaniwa
+## (niwaniwa-session, from build_files/sysfiles) unless another is chosen.
+## --remember keeps the last user and session in /var/cache/tuigreet, which a
+## tmpfiles.d rule in section 10's file creates.
+
+pkg_install greetd tuigreet
+
+cat > /etc/greetd/config.toml <<'GREETD'
+[terminal]
+vt = 1
+
+[default_session]
+command = "tuigreet --time --remember --remember-user-session --asterisks --sessions /usr/share/wayland-sessions --cmd niwaniwa-session"
+user = "greetd"
+GREETD
+
+systemctl enable greetd.service
+systemctl set-default graphical.target
+
+
+#############################################################################
 ## 9. Optional: tweak configuration
 #############################################################################
 ##
@@ -1138,7 +934,7 @@ fi
 ## Each field follows the convention it already uses:
 ##   VARIANT / VARIANT_ID   the edition on top of the distribution, so
 ##                          "COSMIC Atomic" / cosmic-atomic becomes
-##                          "MYIMAGE Atomic" / myimage-atomic
+##                          "NIWANIWA Atomic" / niwaniwa-atomic
 ##   VERSION / PRETTY_NAME  carry that same label while keeping the base's build
 ##                          number, so the version follows the base forward on
 ##                          its own rather than being hardcoded here
@@ -1187,16 +983,16 @@ OS_BUILD="$(. "${OS_RELEASE}"; printf '%s' "${VERSION:-}")"
 OS_BUILD="${OS_BUILD%% *}"
 [ -n "${OS_BUILD}" ] || OS_BUILD="$(. "${OS_RELEASE}"; printf '%s' "${VERSION_ID:-}")"
 
-os_release_set VARIANT           "\"MYIMAGE Atomic\""
-os_release_set VARIANT_ID        "myimage-atomic"
-os_release_set VERSION           "\"${OS_BUILD} (MYIMAGE Atomic)\""
-os_release_set PRETTY_NAME       "\"${OS_NAME} ${OS_BUILD} (MYIMAGE Atomic)\""
-os_release_set DEFAULT_HOSTNAME  "\"myimage\""
-os_release_set HOME_URL          "\"https://github.com/myorg/myimage\""
-os_release_set DOCUMENTATION_URL "\"https://github.com/myorg/myimage\""
-os_release_set SUPPORT_URL       "\"https://github.com/myorg/myimage/issues\""
-os_release_set BUG_REPORT_URL    "\"https://github.com/myorg/myimage/issues\""
-os_release_set IMAGE_ID          "myimage"
+os_release_set VARIANT           "\"NIWANIWA Atomic\""
+os_release_set VARIANT_ID        "niwaniwa-atomic"
+os_release_set VERSION           "\"${OS_BUILD} (NIWANIWA Atomic)\""
+os_release_set PRETTY_NAME       "\"${OS_NAME} ${OS_BUILD} (NIWANIWA Atomic)\""
+os_release_set DEFAULT_HOSTNAME  "\"niwaniwa\""
+os_release_set HOME_URL          "\"https://github.com/yardquit/niwaniwa\""
+os_release_set DOCUMENTATION_URL "\"https://github.com/yardquit/niwaniwa\""
+os_release_set SUPPORT_URL       "\"https://github.com/yardquit/niwaniwa/issues\""
+os_release_set BUG_REPORT_URL    "\"https://github.com/yardquit/niwaniwa/issues\""
+os_release_set IMAGE_ID          "niwaniwa"
 os_release_set IMAGE_VERSION     "\"${OS_BUILD}\""
 
 ## On a Fedora base, abrt uses these to file crashes against Fedora's Bugzilla.
@@ -1212,10 +1008,10 @@ sed -i '/^REDHAT_BUGZILLA_PRODUCT=/d
 ## matched nothing is the failure mode this whole section is built to avoid.
 
 ( . "${OS_RELEASE}"
-  [ "${VARIANT_ID:-}" = "myimage-atomic" ] || { echo "os-release: VARIANT_ID not applied" >&2; exit 1; }
-  [ "${IMAGE_ID:-}" = "myimage" ]          || { echo "os-release: IMAGE_ID not applied" >&2; exit 1; }
+  [ "${VARIANT_ID:-}" = "niwaniwa-atomic" ] || { echo "os-release: VARIANT_ID not applied" >&2; exit 1; }
+  [ "${IMAGE_ID:-}" = "niwaniwa" ]          || { echo "os-release: IMAGE_ID not applied" >&2; exit 1; }
   case "${PRETTY_NAME:-}" in
-      *"MYIMAGE Atomic"*) ;;
+      *"NIWANIWA Atomic"*) ;;
       *) echo "os-release: PRETTY_NAME not applied" >&2; exit 1 ;;
   esac )
 
@@ -1370,7 +1166,7 @@ fi
 ## current, and "set-image-name.sh --check" - run by build.yml before
 ## anything else - fails the build if it is ever left stale.
 
-POLICY_SCOPE="${IMAGE_REPO:-ghcr.io/myorg/myimage}"
+POLICY_SCOPE="${IMAGE_REPO:-ghcr.io/yardquit/niwaniwa}"
 
 ## The key filename deliberately carries no project name. Nothing outside
 ## this section reads the path, so naming it after the image would only add
@@ -1565,6 +1361,16 @@ fi
 ## nothing.
 
 rm -rf /run/tuned
+
+## selinux-policy's scriptlet leaves its build notes in /run/selinux-policy;
+## nothing reads them after the scriptlet ends.
+rm -rf /run/selinux-policy
+
+## A file in /var reaches only the first deployment, so the checksum that
+## authselect wrote in section 8 moves to /usr and a tmpfiles rule in
+## 10-image-var-dirs.conf copies it back where it is missing.
+install -D -m 0644 /var/lib/authselect/checksum /usr/share/niwaniwa/authselect-checksum
+rm -f /var/lib/authselect/checksum
 
 
 #############################################################################

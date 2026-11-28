@@ -1,0 +1,15 @@
+#!/usr/bin/sh
+#
+# niwaniwa-session - starts the Niwaniwa desktop: Hyprland with niwaniwa's
+# defaults. The login screen runs this.
+#
+# On the first login it writes ~/.config/hypr/hyprland.lua, a short file that
+# loads the defaults from /usr/share/niwaniwa/hypr and leaves room for your
+# own settings. An existing file is never overwritten.
+
+config="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua"
+if [ ! -e "$config" ]; then
+    install -D -m 0644 /usr/share/niwaniwa/hypr/hyprland.lua "$config"
+fi
+
+exec start-hyprland "$@"

@@ -46,8 +46,8 @@ env:
   # and "set-image-name.sh --check" - which both workflows run before they
   # build - would read the expression itself as the current name and fail on
   # every run.
-  IMAGE_NAME: "myimage"
-  IMAGE_DESC: "My personal bootable container image"
+  IMAGE_NAME: "niwaniwa"
+  IMAGE_DESC: "Fedora bootc desktop with Hyprland and a QuickShell bar and dock"
   # Lowercased in the build step - ghcr.io rejects uppercase names.
   IMAGE_REGISTRY: "ghcr.io/${{ github.repository_owner }}"
 
@@ -185,19 +185,12 @@ jobs:
           fi
           echo "SIGNING_SECRET matches build_files/cosign.pub."
 
-      - name: Build image
-        id: build
+      # Use the kernel's overlay driver, not fuse-overlayfs. An empty
+      # mount_program means "none"; podman still falls back to fuse-overlayfs
+      # by itself if native overlay is unusable.
+      - name: Configure podman storage
         run: |
           set -euo pipefail
-
-          # ghcr.io only accepts lowercase names.
-          IMAGE_NAME="${IMAGE_NAME,,}"
-          IMAGE_REGISTRY="${IMAGE_REGISTRY,,}"
-          DATE="$(date -u +%Y%m%d)"
-
-          # Use the kernel's overlay driver, not fuse-overlayfs. An empty
-          # mount_program means "none"; podman still falls back to
-          # fuse-overlayfs by itself if native overlay is unusable.
           mkdir -p ~/.config/containers
           cat > ~/.config/containers/storage.conf <<'EOF'
           [storage]
@@ -207,6 +200,56 @@ jobs:
           mount_program = ""
           EOF
           podman info --format 'storage driver: {{.Store.GraphDriverName}} {{.Store.GraphOptions}}'
+
+      # Hyprland, its libraries and QuickShell are compiled from source into
+      # RPMs (packages/). That takes the better part of an hour, and their
+      # inputs rarely change, so the RPMs are published as a small image of
+      # their own, tagged by scripts/packages-key.sh. The key changes when a
+      # file in packages/ changes or Fedora ships a new Qt, which QuickShell
+      # must be rebuilt for. When an image with this run's key exists it is
+      # pulled and the compile is skipped; otherwise the RPMs are built here
+      # and, on a run that publishes, pushed for the runs after it.
+      - name: Packages image
+        id: packages
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISH: >-
+            ${{ github.event_name != 'pull_request' &&
+                (github.event_name == 'schedule' ||
+                 github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) }}
+        run: |
+          set -euo pipefail
+
+          KEY="$(./scripts/packages-key.sh)"
+          REF="${IMAGE_REGISTRY,,}/${IMAGE_NAME,,}-packages:${KEY}"
+          echo "Packages image: ${REF}"
+
+          podman login ghcr.io --username "${GITHUB_ACTOR}" --password "${REGISTRY_TOKEN}"
+          if podman pull --quiet "${REF}" > /dev/null 2>&1; then
+            echo "Published already; the source packages are not compiled again."
+          else
+            echo "Not published yet; compiling the source packages."
+            podman build --file ./Containerfile --format docker \
+              --target packages --tag "${REF}" .
+            if [ "${PUBLISH}" = "true" ]; then
+              podman push "${REF}"
+            fi
+            # The compile stage leaves several GB of compilers and -devel
+            # packages behind as untagged layers; the image build needs the
+            # disk more.
+            podman image prune --force > /dev/null
+          fi
+          echo "ref=${REF}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build image
+        id: build
+        run: |
+          set -euo pipefail
+
+          # ghcr.io only accepts lowercase names.
+          IMAGE_NAME="${IMAGE_NAME,,}"
+          IMAGE_REGISTRY="${IMAGE_REGISTRY,,}"
+          DATE="$(date -u +%Y%m%d)"
 
           # Tags: latest, the date, and latest.<date> so old builds stay reachable.
           TAGS=("latest" "${DATE}" "latest.${DATE}")
@@ -247,6 +290,7 @@ jobs:
           # where the file was expected.
           podman build --file ./Containerfile --format docker \
             --build-arg "IMAGE_REPO=${IMAGE_REGISTRY}/${IMAGE_NAME}" \
+            --build-arg "PACKAGES_IMAGE=${{ steps.packages.outputs.ref }}" \
             "${ARGS[@]}" . 2>&1 | tee "${RUNNER_TEMP}/build.log"
 
           # Lint warnings do not fail the build - see the Containerfile for why -
@@ -448,3 +492,13 @@ jobs:
           package-type: container
           min-versions-to-keep: 30
           ignore-versions: '^latest$'
+
+      # The packages image gets a new version only when a pin moves or Fedora
+      # updates Qt. A few are kept so that going back to an older pin set does
+      # not mean compiling it again.
+      - name: Delete all but the most recent packages images
+        uses: actions/delete-package-versions@v5
+        with:
+          package-name: ${{ needs.build.outputs.image_name }}-packages
+          package-type: container
+          min-versions-to-keep: 5
