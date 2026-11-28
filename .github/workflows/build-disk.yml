@@ -144,7 +144,16 @@ jobs:
           #
           # This runs under sudo on purpose: the builder reads root's storage,
           # and a rootless pull would land in the runner user's storage instead.
-          sudo podman pull "${IMAGE_REF}"
+          #
+          # A failed pull most often means the image was never published: the
+          # "Build container image" workflow has not yet finished green on the
+          # default branch (it publishes only after its signing key check).
+          if ! sudo podman pull "${IMAGE_REF}"; then
+            echo "::error::Could not pull ${IMAGE_REF}. If this repository has" \
+                 "never published an image, run the \"Build container image\"" \
+                 "workflow first and start this one when it is green."
+            exit 1
+          fi
 
           # Name the ISO after what is actually inside the image, so changing
           # the base in the Containerfile renames the ISO by itself. Both halves
@@ -153,7 +162,7 @@ jobs:
           # the real version, not "latest".
           #
           #   NAME     "Fedora Linux" / "CentOS Stream" -> first word
-          #   VERSION  "44.20260819.0 (COSMIC Atomic)"  -> first word
+          #   VERSION  "45 (NIWANIWA Atomic)"  -> first word
           #            bases that do not set VERSION fall back to VERSION_ID
           #            (CentOS Stream 10 -> 10)
           OS_INFO="$(sudo podman run --rm "${IMAGE_REF}" sh -c '
@@ -168,9 +177,8 @@ jobs:
             exit 1
           fi
 
-          # e.g. Fedora-NIWANIWA-Atomic-44.20260819.0.iso
-          #      CentOS-NIWANIWA-Atomic-10.iso
-          #
+          # e.g. Fedora-NIWANIWA-Atomic-45.iso
+                    #
           # "Atomic" stays fixed on purpose: it describes how the system is
           # updated - the whole image is replaced and you reboot into it, with
           # rollback - and that is true of every base this template can use,
@@ -212,8 +220,8 @@ jobs:
           # It travels to S3 with everything else in output/, so give it the
           # ISO's name too: several projects uploading into the same bucket
           # would otherwise each write "manifest-iso.json" and overwrite one
-          # another's. Fedora-NIWANIWA-Atomic-44….iso gets
-          # Fedora-NIWANIWA-Atomic-44….manifest-iso.json alongside it.
+          # another's. Fedora-NIWANIWA-Atomic-45….iso gets
+          # Fedora-NIWANIWA-Atomic-45….manifest-iso.json alongside it.
           for manifest in output/manifest-*.json; do
             [ -f "${manifest}" ] || continue
             mv "${manifest}" "output/${ISO_NAME%.iso}.$(basename "${manifest}")"
