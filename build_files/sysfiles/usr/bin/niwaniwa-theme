@@ -21,7 +21,8 @@
 #
 # The choice is the "theme" setting (see niwaniwa-settings). The bar follows
 # it by itself; Hyprland is reloaded for the borders, and GTK's settings, Qt's
-# colours (in ~/.config/kdeglobals) and the wallpaper are set here.
+# colours (in ~/.config/kdeglobals, which Flatpak applications are allowed to
+# read) and the wallpaper are set here.
 set -euo pipefail
 
 USER_THEMES="${XDG_CONFIG_HOME:-$HOME/.config}/niwaniwa/themes"
@@ -105,9 +106,24 @@ DecorationHover=${accent}"
     } > "${file}.new"
     mv "${file}.new" "${file}"
 
-    ## Running Qt applications reload their palette on this signal.
-    dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange \
-        int32:0 int32:0 >/dev/null 2>&1 || true
+    ## Running Qt applications reload their palette (change type 0) and
+    ## their icons (type 4) on this signal.
+    local change
+    for change in 0 4; do
+        dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange \
+            "int32:${change}" int32:0 >/dev/null 2>&1 || true
+    done
+}
+
+flatpak_qt() {  # lets Flatpak's Qt applications take the colours too, once per account
+    ## A Flatpak application sees only the files it is given. Reading
+    ## kdeglobals and using KDE's platform theme, as on the host, gives Qt
+    ## applications the theme's colours there as well.
+    command -v flatpak >/dev/null || return 0
+    local overrides="${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/overrides/global"
+    grep -qs 'xdg-config/kdeglobals' "${overrides}" && return 0
+    flatpak override --user --filesystem=xdg-config/kdeglobals:ro --env=QT_QPA_PLATFORMTHEME=kde \
+        >/dev/null 2>&1 || true
 }
 
 apply() {  # sets GTK's and Qt's colours, the icons and the wallpaper for the current theme
@@ -131,6 +147,7 @@ apply() {  # sets GTK's and Qt's colours, the icons and the wallpaper for the cu
         icons=""
     fi
     kde_colors "${dir}" "${icons}"
+    flatpak_qt
 
     ## swaybg draws the wallpaper: the "wallpaper" setting when it names a file
     ## that exists, else the theme's first. The old one is stopped by its exact

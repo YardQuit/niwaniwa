@@ -213,7 +213,10 @@ wallpaper (drawn by swaybg) and GTK's dark or light preference, which
 Firefox and other GTK applications follow. Qt applications such as Dolphin
 get the theme's own colours: `niwaniwa-theme` writes them into
 `~/.config/kdeglobals`, which KDE's platform theme (`plasma-integration`)
-reads, and running applications change at once.
+reads, and running applications change their colours and icons at once.
+Flatpak's Qt applications follow too: the first `niwaniwa-theme apply` lets
+every Flatpak application read `kdeglobals` and use KDE's platform theme
+(`flatpak override --user`; `flatpak override --user --reset` undoes it).
 
 **Your own configuration.** The defaults live in the image, in
 `/usr/share/niwaniwa/hypr/niwaniwa.lua`, and are replaced by every update.

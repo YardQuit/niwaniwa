@@ -8,7 +8,7 @@
 #
 # Everything runs in a temporary directory: HOME and XDG_CONFIG_HOME point
 # there, NIWANIWA_DATA_DIR stands in for /usr/share/niwaniwa, and gsettings,
-# hyprctl, swaybg, pkill, setsid, notify-send, qs and dbus-send are stubs that record
+# hyprctl, swaybg, pkill, setsid, notify-send, qs, dbus-send and flatpak are stubs that record
 # their arguments. No real setting, theme or wallpaper is touched.
 #
 # set -e is deliberately absent: this reports rather than aborts.
@@ -32,7 +32,7 @@ export HOME="${WORK}/home" XDG_CONFIG_HOME="${WORK}/home/.config" NIWANIWA_DATA_
 LOG="${WORK}/calls"
 mkdir -p "${HOME}" "${WORK}/stubs" "${NIWANIWA_DATA_DIR}/themes"
 cp "${ROOT}/build_files/sysfiles/usr/share/niwaniwa/settings" "${NIWANIWA_DATA_DIR}/settings"
-for stub in gsettings hyprctl swaybg pkill setsid notify-send qs dbus-send; do
+for stub in gsettings hyprctl swaybg pkill setsid notify-send qs dbus-send flatpak; do
     printf '#!/usr/bin/bash\necho "%s $*" >> "%s"\n' "${stub}" "${LOG}" > "${WORK}/stubs/${stub}"
     chmod +x "${WORK}/stubs/${stub}"
 done
@@ -77,6 +77,15 @@ grep -A1 -x '\[Colors:Window\]' "${KDE}" | grep -qx 'BackgroundNormal=0,0,0' \
     && ok "Qt's window colour comes from the theme" || fail "Qt's window colour comes from the theme"
 grep -q 'dbus-send .*notifyChange' "${LOG}" && ok "running Qt applications are told" \
     || fail "running Qt applications are told"
+grep -q 'dbus-send .*notifyChange int32:4' "${LOG}" && ok "running Qt applications reload their icons" \
+    || fail "running Qt applications reload their icons"
+grep -q '^flatpak override --user --filesystem=xdg-config/kdeglobals:ro --env=QT_QPA_PLATFORMTHEME=kde$' "${LOG}" \
+    && ok "Flatpak's Qt applications may read the colours" || fail "Flatpak's Qt applications may read the colours"
+mkdir -p "${HOME}/.local/share/flatpak/overrides"
+printf '[Context]\nfilesystems=xdg-config/kdeglobals:ro;\n' > "${HOME}/.local/share/flatpak/overrides/global"
+: > "${LOG}"
+niwaniwa-theme apply
+grep -q '^flatpak' "${LOG}" && fail "the Flatpak override is set only once" || ok "the Flatpak override is set only once"
 printf '[General]\nfixed=Hack\n' >> "${KDE}"
 niwaniwa-theme apply
 check "kdeglobals keeps lines of its own" "fixed=Hack" "$(grep -x 'fixed=Hack' "${KDE}")"
