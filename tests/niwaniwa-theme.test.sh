@@ -97,6 +97,23 @@ niwaniwa-theme apply
 grep -q "swaybg --image ${XDG_CONFIG_HOME}/niwaniwa/themes/ao/backgrounds/mine.png" "${LOG}" \
     && ok "the account's theme of the same name wins" || fail "the account's theme of the same name wins"
 
+touch "${WORK}/mine-picked.png"
+niwaniwa-settings set wallpaper "${WORK}/mine-picked.png"
+: > "${LOG}"
+niwaniwa-theme apply
+grep -q "swaybg --image ${WORK}/mine-picked.png" "${LOG}" \
+    && ok "a chosen wallpaper wins over the theme's" || fail "a chosen wallpaper wins over the theme's"
+niwaniwa-settings set wallpaper "${WORK}/gone.png"
+: > "${LOG}"
+niwaniwa-theme apply
+grep -q "swaybg --image ${XDG_CONFIG_HOME}/niwaniwa/themes/ao/backgrounds/mine.png" "${LOG}" \
+    && ok "a missing chosen wallpaper falls back to the theme's" \
+    || fail "a missing chosen wallpaper falls back to the theme's"
+niwaniwa-settings set wallpaper "${WORK}/mine-picked.png"
+niwaniwa-theme ao-light >/dev/null
+check "switching theme drops the chosen wallpaper" "" "$(niwaniwa-settings get wallpaper)"
+niwaniwa-theme ao >/dev/null
+
 if niwaniwa-theme no-such-theme 2>/dev/null; then
     fail "an unknown theme is refused"
 else

@@ -15,7 +15,8 @@
 #                  their colours from it, and its "mode" (dark or light) sets
 #                  GTK's colour scheme
 #   hyprland.lua   window border colours, loaded by niwaniwa.lua
-#   backgrounds/   the first image, by name, is the wallpaper
+#   backgrounds/   the first image, by name, is the wallpaper, unless the
+#                  "wallpaper" setting names another image
 #   icons.theme    an icon theme name, used when that theme is installed
 #
 # The choice is the "theme" setting (see niwaniwa-settings). The bar follows
@@ -131,9 +132,13 @@ apply() {  # sets GTK's and Qt's colours, the icons and the wallpaper for the cu
     fi
     kde_colors "${dir}" "${icons}"
 
-    ## swaybg draws the wallpaper. The old one is stopped by its exact process
-    ## name and the new one started detached from this script.
-    wallpaper="$(find "${dir}/backgrounds" -maxdepth 1 -type f 2>/dev/null | sort | head -n 1)"
+    ## swaybg draws the wallpaper: the "wallpaper" setting when it names a file
+    ## that exists, else the theme's first. The old one is stopped by its exact
+    ## process name and the new one started detached from this script.
+    wallpaper="$(niwaniwa-settings get wallpaper)"
+    if [ -z "${wallpaper}" ] || [ ! -f "${wallpaper}" ]; then
+        wallpaper="$(find "${dir}/backgrounds" -maxdepth 1 -type f 2>/dev/null | sort | head -n 1)"
+    fi
     pkill -x swaybg || true
     if [ -n "${wallpaper}" ]; then
         setsid -f swaybg --image "${wallpaper}" --mode fill >/dev/null 2>&1
@@ -143,6 +148,8 @@ apply() {  # sets GTK's and Qt's colours, the icons and the wallpaper for the cu
 switch_to() {  # $1: theme name
     dir_of "$1" >/dev/null || { echo "No theme named $1. Themes: $(names | tr '\n' ' ')" >&2; exit 1; }
     niwaniwa-settings set theme "$1"
+    ## A wallpaper chosen for the old theme gives way to the new theme's own.
+    niwaniwa-settings set wallpaper ""
     hyprctl reload >/dev/null 2>&1 || true
     apply
     notify-send -a niwaniwa -h string:x-canonical-private-synchronous:theme "Theme" "$1" || true

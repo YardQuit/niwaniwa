@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+GenericName=System settings
+Comment=Appearance, displays, sound and power
+Exec=niwaniwa-control-center
+Icon=preferences-system
+Categories=Settings;System;
+Keywords=preferences;settings;theme;wallpaper;display;monitor;resolution;sound;volume;power;battery;

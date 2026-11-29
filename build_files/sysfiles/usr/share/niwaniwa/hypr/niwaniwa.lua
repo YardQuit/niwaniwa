@@ -19,6 +19,15 @@ local editor = "tuatara --gui"
 
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
 
+-- The screens as set in Settings > Displays, one hl.monitor line per screen.
+local config_home = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
+local monitors_file = config_home .. "/niwaniwa/monitors.lua"
+local monitors = io.open(monitors_file, "r")
+if monitors then
+    monitors:close()
+    dofile(monitors_file)
+end
+
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("GDK_BACKEND", "wayland,x11,*")
@@ -82,8 +91,6 @@ end
 -- niwaniwa-theme). Its hyprland.lua sets the border colours above over again.
 -- Settings are "key=value" lines: the defaults in /usr/share/niwaniwa/settings,
 -- then the account's own ~/.config/niwaniwa/settings, where a key wins.
-
-local config_home = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
 
 local function read_settings()
     local settings = {}

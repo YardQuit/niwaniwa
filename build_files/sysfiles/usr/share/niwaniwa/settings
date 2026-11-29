@@ -8,3 +8,7 @@
 # /usr/share/niwaniwa/themes/, in Omarchy's theme format. "niwaniwa-theme"
 # lists them.
 theme=ao
+
+# The wallpaper: an image file. Empty means the theme's own first background.
+# Switching theme empties it again.
+wallpaper=

@@ -161,6 +161,21 @@ picks it up. In virt-manager turn on *View → Scale Display → Auto resize VM
 with window*. Hyprland also draws the cursor itself in a VM, where the
 hardware cursor is often invisible.
 
+**The Settings app.** *Settings* in the launcher (or `niwaniwa-control-center`,
+optionally with a panel name) opens niwaniwa's own settings app, written in
+QuickShell like the bar and in the same colours. Its panels:
+
+| Panel | What it changes |
+| --- | --- |
+| Appearance | The theme, and the wallpaper among the theme's backgrounds and your pictures in `~/Pictures/Wallpapers`. |
+| Displays | Each screen's resolution, scale, rotation and place, and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. |
+| Sound | Output and input devices, their volume and mute, and each playing application's volume. |
+| Power | The battery and the power mode (performance, balanced, power saver). |
+
+It changes things through the same commands and files you would use by hand,
+so it keeps no state of its own. The app is `control-center.qml` and the
+panels are in `controlcenter/`, in `/etc/xdg/quickshell/niwaniwa/`.
+
 **Settings and themes.** Settings are `key=value` lines. The defaults are
 in `/usr/share/niwaniwa/settings`, and your own go in
 `~/.config/niwaniwa/settings`, where a key wins over the default.
@@ -170,6 +185,7 @@ changes one. The bar follows a change at once.
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `theme` | `ao` | The theme. |
+| `wallpaper` | (empty) | An image to use as the wallpaper; empty means the theme's own. Switching theme empties it. |
 
 A theme is a folder in Omarchy's theme format: `colors.toml` for the
 palette and whether it is dark or light, `hyprland.lua` for the window
@@ -494,6 +510,7 @@ rides the newest, so it can never be pruned away. Change
 | `build_files/sysfiles/usr/share/wayland-sessions/niwaniwa.desktop` | The session entry the login screen lists. |
 | `build_files/sysfiles/etc/xdg/quickshell/niwaniwa/` | The QuickShell bar, theme and settings (`*.qml`), and the login screen (`greeter.qml`). |
 | `build_files/sysfiles/usr/share/niwaniwa/greeter/hyprland.lua` | The Hyprland that shows the login screen. |
+| `build_files/sysfiles/usr/bin/niwaniwa-control-center` | Opens the Settings app (`control-center.qml`). |
 | `build_files/sysfiles/usr/share/niwaniwa/settings` | The default settings. |
 | `build_files/sysfiles/usr/lib/tmpfiles.d/10-image-var-dirs.conf` | Recreates the `/var` directories the installed packages expect, on every boot. |
 | `build_files/sysfiles/usr/lib/bootc/kargs.d/00-graphical-boot.toml` | Kernel arguments (`rhgb quiet`) so plymouth draws a boot splash. |

@@ -1,0 +1,20 @@
+#!/usr/bin/bash
+#
+# niwaniwa-control-center - opens Settings, niwaniwa's settings app.
+#
+# Usage:
+#   niwaniwa-control-center            open on the first panel
+#   niwaniwa-control-center <panel>    open on a panel: appearance, displays,
+#                                      sound, power
+#
+# The app is control-center.qml in the niwaniwa QuickShell configuration; a
+# copy in ~/.config/quickshell/niwaniwa/ is used instead of the image's, as
+# for the bar. Only one window is opened: a second start does nothing while
+# the first is still open.
+set -euo pipefail
+
+app=/etc/xdg/quickshell/niwaniwa/control-center.qml
+own="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/niwaniwa/control-center.qml"
+[ -f "${own}" ] && app="${own}"
+
+NIWANIWA_SETTINGS_PANEL="${1:-}" exec qs --no-duplicate --path "${app}"
