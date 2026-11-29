@@ -7,9 +7,9 @@
 --
 -- Keybindings follow Omarchy's where Omarchy has one.
 
-local terminal = "alacritty"
-local launcher = "fuzzel"
-local files = "nautilus --new-window"
+local terminal = "kitty"
+local launcher = "qs -c niwaniwa ipc call launcher toggle"
+local files = "dolphin --new-window"
 local browser = "firefox"
 local editor = "tuatara --gui"
 
@@ -23,6 +23,9 @@ hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("GDK_BACKEND", "wayland,x11,*")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
+-- Qt applications take their colours and icons from KDE's platform theme,
+-- which niwaniwa-theme writes from the theme's colors.toml.
+hl.env("QT_QPA_PLATFORMTHEME", "kde")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "wayland")
 hl.env("XDG_SESSION_TYPE", "wayland")
@@ -62,6 +65,14 @@ hl.config({
 })
 
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+
+-- In a virtual machine the hardware cursor of the virtual graphics card is
+-- often drawn in the wrong place or not at all, so Hyprland draws it instead.
+-- niwaniwa-vm-display, started below, follows the window's size.
+local in_vm = os.execute("systemd-detect-virt --vm --quiet")
+if in_vm then
+    hl.config({ cursor = { no_hardware_cursors = 1 } })
+end
 
 ------------------------------------------------------------------------------
 -- Theme
@@ -208,10 +219,16 @@ bind("XF86AudioPrev", "playerctl previous", locked)
 -- Started with the session
 ------------------------------------------------------------------------------
 
+-- The XDG autostart entries in /etc/xdg/autostart and ~/.config/autostart
+-- (the network and Bluetooth tray icons, the VM clipboard agent)
+-- run as systemd user services once the environment is imported; entries
+-- meant only for other desktops are skipped by their OnlyShowIn lines.
 hl.on("hyprland.start", function()
-    hl.exec_cmd("dbus-update-activation-environment --systemd --all")
+    hl.exec_cmd("dbus-update-activation-environment --systemd --all"
+        .. " && systemctl --user start xdg-desktop-autostart.target")
     hl.exec_cmd("systemctl --user start hyprpolkitagent")
     hl.exec_cmd("niwaniwa-theme apply")
+    hl.exec_cmd("niwaniwa-vm-display")
     hl.exec_cmd("qs -c niwaniwa")
     hl.exec_cmd("mako")
 end)

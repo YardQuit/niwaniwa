@@ -8,7 +8,7 @@
 #
 # Everything runs in a temporary directory: HOME and XDG_CONFIG_HOME point
 # there, NIWANIWA_DATA_DIR stands in for /usr/share/niwaniwa, and gsettings,
-# hyprctl, swaybg, pkill, setsid, notify-send and qs are stubs that record
+# hyprctl, swaybg, pkill, setsid, notify-send, qs and dbus-send are stubs that record
 # their arguments. No real setting, theme or wallpaper is touched.
 #
 # set -e is deliberately absent: this reports rather than aborts.
@@ -32,7 +32,7 @@ export HOME="${WORK}/home" XDG_CONFIG_HOME="${WORK}/home/.config" NIWANIWA_DATA_
 LOG="${WORK}/calls"
 mkdir -p "${HOME}" "${WORK}/stubs" "${NIWANIWA_DATA_DIR}/themes"
 cp "${ROOT}/build_files/sysfiles/usr/share/niwaniwa/settings" "${NIWANIWA_DATA_DIR}/settings"
-for stub in gsettings hyprctl swaybg pkill setsid notify-send qs; do
+for stub in gsettings hyprctl swaybg pkill setsid notify-send qs dbus-send; do
     printf '#!/usr/bin/bash\necho "%s $*" >> "%s"\n' "${stub}" "${LOG}" > "${WORK}/stubs/${stub}"
     chmod +x "${WORK}/stubs/${stub}"
 done
@@ -40,7 +40,8 @@ export PATH="${BIN}:${WORK}/stubs:${PATH}"
 
 make_theme() {  # $1: folder, $2: mode, $3: wallpaper names
     mkdir -p "$1/backgrounds"
-    printf 'mode = "%s"\naccent = "#123456"\n' "$2" > "$1/colors.toml"
+    printf 'mode = "%s"\naccent = "#123456"\nbackground = "#000000"\nforeground = "#ffffff"\n' "$2" \
+        > "$1/colors.toml"
     for w in $3; do touch "$1/backgrounds/${w}"; done
 }
 make_theme "${NIWANIWA_DATA_DIR}/themes/ao" dark "2-b.png 1-ao-black.png"
@@ -48,12 +49,11 @@ make_theme "${NIWANIWA_DATA_DIR}/themes/ao-light" light "1-ao-white.png"
 
 echo "settings"
 check "the default theme is ao" "ao" "$(niwaniwa-settings get theme)"
-check "the dock is off by default" "false" "$(niwaniwa-settings get dock)"
-niwaniwa-settings set dock true
-check "set writes the account's file" "dock=true" "$(cat "${XDG_CONFIG_HOME}/niwaniwa/settings")"
-check "the account's value wins" "true" "$(niwaniwa-settings get dock)"
-niwaniwa-settings set dock false
-check "setting a key again replaces it" "1" "$(grep -c '^dock=' "${XDG_CONFIG_HOME}/niwaniwa/settings")"
+niwaniwa-settings set theme ao-light
+check "set writes the account's file" "theme=ao-light" "$(cat "${XDG_CONFIG_HOME}/niwaniwa/settings")"
+check "the account's value wins" "ao-light" "$(niwaniwa-settings get theme)"
+niwaniwa-settings set theme ao
+check "setting a key again replaces it" "1" "$(grep -c '^theme=' "${XDG_CONFIG_HOME}/niwaniwa/settings")"
 if niwaniwa-settings set 'bad key' x 2>/dev/null; then
     fail "a key with a space is refused"
 else
@@ -71,6 +71,16 @@ grep -q "gsettings set org.gnome.desktop.interface color-scheme prefer-dark" "${
     && ok "a dark theme asks GTK for dark" || fail "a dark theme asks GTK for dark"
 grep -q "swaybg --image ${NIWANIWA_DATA_DIR}/themes/ao/backgrounds/1-ao-black.png" "${LOG}" \
     && ok "the first wallpaper by name is used" || fail "the first wallpaper by name is used"
+
+KDE="${XDG_CONFIG_HOME}/kdeglobals"
+grep -A1 -x '\[Colors:Window\]' "${KDE}" | grep -qx 'BackgroundNormal=0,0,0' \
+    && ok "Qt's window colour comes from the theme" || fail "Qt's window colour comes from the theme"
+grep -q 'dbus-send .*notifyChange' "${LOG}" && ok "running Qt applications are told" \
+    || fail "running Qt applications are told"
+printf '[General]\nfixed=Hack\n' >> "${KDE}"
+niwaniwa-theme apply
+check "kdeglobals keeps lines of its own" "fixed=Hack" "$(grep -x 'fixed=Hack' "${KDE}")"
+check "applying again does not repeat the colour groups" "1" "$(grep -cx '\[Colors:Window\]' "${KDE}")"
 
 : > "${LOG}"
 niwaniwa-theme next

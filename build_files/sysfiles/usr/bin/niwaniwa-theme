@@ -11,15 +11,16 @@
 # A theme is a folder in Omarchy's theme format, looked for first in
 # ~/.config/niwaniwa/themes/ and then in /usr/share/niwaniwa/themes/:
 #
-#   colors.toml    the palette; the bar and dock read it, and its "mode"
-#                  (dark or light) sets GTK's colour scheme
+#   colors.toml    the palette; the bar and Qt applications take
+#                  their colours from it, and its "mode" (dark or light) sets
+#                  GTK's colour scheme
 #   hyprland.lua   window border colours, loaded by niwaniwa.lua
 #   backgrounds/   the first image, by name, is the wallpaper
 #   icons.theme    an icon theme name, used when that theme is installed
 #
-# The choice is the "theme" setting (see niwaniwa-settings). The bar and the
-# dock follow it by themselves; Hyprland is reloaded for the borders, and
-# GTK's settings and the wallpaper are set here.
+# The choice is the "theme" setting (see niwaniwa-settings). The bar follows
+# it by itself; Hyprland is reloaded for the borders, and GTK's settings, Qt's
+# colours (in ~/.config/kdeglobals) and the wallpaper are set here.
 set -euo pipefail
 
 USER_THEMES="${XDG_CONFIG_HOME:-$HOME/.config}/niwaniwa/themes"
@@ -44,7 +45,71 @@ dir_of() {  # $1: theme name; prints its folder, the account's first
     return 1
 }
 
-apply() {  # sets GTK's scheme and icons and the wallpaper for the current theme
+color() {  # $1: colors.toml, $2: key, $3: fallback key; prints "r,g,b" as KDE writes colours
+    local hex
+    hex="$(sed -nE "s/^$2[[:space:]]*=[[:space:]]*\"#([0-9a-fA-F]{6})\".*/\1/p" "$1")"
+    if [ -z "${hex}" ] && [ -n "${3:-}" ]; then
+        hex="$(sed -nE "s/^$3[[:space:]]*=[[:space:]]*\"#([0-9a-fA-F]{6})\".*/\1/p" "$1")"
+    fi
+    [ -n "${hex}" ] || return 0
+    printf '%d,%d,%d' "0x${hex:0:2}" "0x${hex:2:2}" "0x${hex:4:2}"
+}
+
+kde_colors() {  # $1: theme folder, $2: icon theme; writes Qt's colours into kdeglobals
+    ## Qt applications take their colours from KDE's platform theme
+    ## (plasma-integration, QT_QPA_PLATFORMTHEME=kde), which reads the colour
+    ## groups in kdeglobals. Those groups and the icon theme are rewritten from
+    ## colors.toml; every other line in the file is kept.
+    local toml="$1/colors.toml" file="${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals"
+    local bg alt raised fg muted sel selfg accent common group
+    bg="$(color "${toml}" background)"
+    alt="$(color "${toml}" dark_background background)"
+    raised="$(color "${toml}" lighter_background background)"
+    fg="$(color "${toml}" foreground)"
+    muted="$(color "${toml}" muted dark_foreground)"
+    sel="$(color "${toml}" selection accent)"
+    selfg="$(color "${toml}" selection_foreground bright_foreground)"
+    accent="$(color "${toml}" accent)"
+    [ -n "${bg}" ] && [ -n "${fg}" ] || return 0
+
+    common="ForegroundInactive=${muted}
+ForegroundActive=${accent}
+ForegroundLink=$(color "${toml}" blue accent)
+ForegroundVisited=$(color "${toml}" magenta accent)
+ForegroundNegative=$(color "${toml}" red)
+ForegroundNeutral=$(color "${toml}" yellow)
+ForegroundPositive=$(color "${toml}" green)
+DecorationFocus=${accent}
+DecorationHover=${accent}"
+
+    mkdir -p "$(dirname "${file}")"
+    {
+        ## The kept lines: everything outside the [Colors:...] and [Icons] groups.
+        [ -f "${file}" ] && awk '/^\[/ { skip = ($0 ~ /^\[Colors:/ || $0 == "[Icons]") } !skip' "${file}"
+        for group in Window Header Complementary; do
+            printf '[Colors:%s]\nBackgroundNormal=%s\nBackgroundAlternate=%s\nForegroundNormal=%s\n%s\n\n' \
+                "${group}" "${bg}" "${alt}" "${fg}" "${common}"
+        done
+        printf '[Colors:View]\nBackgroundNormal=%s\nBackgroundAlternate=%s\nForegroundNormal=%s\n%s\n\n' \
+            "${alt}" "${bg}" "${fg}" "${common}"
+        for group in Button Tooltip; do
+            printf '[Colors:%s]\nBackgroundNormal=%s\nBackgroundAlternate=%s\nForegroundNormal=%s\n%s\n\n' \
+                "${group}" "${raised}" "${bg}" "${fg}" "${common}"
+        done
+        printf '[Colors:Selection]\nBackgroundNormal=%s\nBackgroundAlternate=%s\nForegroundNormal=%s\n%s\n' \
+            "${sel}" "${sel}" "${selfg:-${fg}}" "${common}"
+        if [ -n "$2" ]; then
+            printf '\n[Icons]\nTheme=%s\n' "$2"
+        fi
+    } > "${file}.new"
+    mv "${file}.new" "${file}"
+
+    ## Running Qt applications reload their palette on this signal.
+    dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange \
+        int32:0 int32:0 >/dev/null 2>&1 || true
+}
+
+apply() {  # sets GTK's and Qt's colours, the icons and the wallpaper for the current theme
     local name dir mode icons wallpaper
     name="$(niwaniwa-settings get theme)"
     dir="$(dir_of "${name}")" || { echo "No theme named ${name}" >&2; exit 1; }
@@ -61,7 +126,10 @@ apply() {  # sets GTK's scheme and icons and the wallpaper for the current theme
     icons="$(head -n 1 "${dir}/icons.theme" 2>/dev/null || true)"
     if [ -n "${icons}" ] && [ -d "/usr/share/icons/${icons}" ]; then
         gsettings set org.gnome.desktop.interface icon-theme "${icons}" || true
+    else
+        icons=""
     fi
+    kde_colors "${dir}" "${icons}"
 
     ## swaybg draws the wallpaper. The old one is stopped by its exact process
     ## name and the new one started detached from this script.

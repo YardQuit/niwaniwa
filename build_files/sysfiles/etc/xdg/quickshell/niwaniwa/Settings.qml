@@ -1,4 +1,4 @@
-// Niwaniwa's settings, as the bar and the dock see them.
+// Niwaniwa's settings, as the bar sees them.
 //
 // "key=value" lines: the defaults in /usr/share/niwaniwa/settings, then the
 // account's own ~/.config/niwaniwa/settings, where a key wins. The account's
@@ -25,8 +25,6 @@ Singleton {
 
     // The theme's name (see Theme.qml).
     readonly property string theme: values.theme || "ao"
-    // Whether the dock is shown.
-    readonly property bool dock: values.dock === "true"
 
     // Turns "key=value" lines into an object; other lines are ignored.
     function parse(text) {

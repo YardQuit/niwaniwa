@@ -10,8 +10,8 @@
 #
 # The defaults are in /usr/share/niwaniwa/settings; "set" writes the account's
 # own ~/.config/niwaniwa/settings, where a key wins over the default. Both are
-# "key=value" lines. The bar and the dock notice a change at once; the theme
-# is applied by niwaniwa-theme.
+# "key=value" lines. The bar notices a change at once; the theme is applied
+# by niwaniwa-theme.
 set -euo pipefail
 
 ## NIWANIWA_DATA_DIR replaces /usr/share/niwaniwa, for the tests.

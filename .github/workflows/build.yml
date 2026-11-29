@@ -47,7 +47,7 @@ env:
   # build - would read the expression itself as the current name and fail on
   # every run.
   IMAGE_NAME: "niwaniwa"
-  IMAGE_DESC: "Fedora bootc desktop with Hyprland and a QuickShell bar and dock"
+  IMAGE_DESC: "Fedora bootc desktop with Hyprland and a QuickShell bar"
   # Lowercased in the build step - ghcr.io rejects uppercase names.
   IMAGE_REGISTRY: "ghcr.io/${{ github.repository_owner }}"
 

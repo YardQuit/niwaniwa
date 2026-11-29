@@ -2,7 +2,7 @@
 
 Niwaniwa is a Fedora Atomic desktop, delivered as a bootable container image
 (a "bootc" image). It runs [Hyprland](https://hypr.land) with a
-[QuickShell](https://quickshell.org) top bar and dock, and keybindings that
+[QuickShell](https://quickshell.org) top bar, and keybindings that
 follow Omarchy's. The whole system is defined by a `Containerfile`, built by
 GitHub Actions, published to `ghcr.io`, and installed with `bootc switch` or
 from an ISO.
@@ -58,8 +58,8 @@ The image builds a usable desktop as it stands, and every default below is a
 plain, commented line in `build_files/build.sh` or `build_files/rpm_packages`
 that you can delete:
 
-- **A Hyprland desktop.** A login screen, a session with a top bar, a dock to
-  turn on, the Ao themes and a set of keybindings - see "The desktop" below.
+- **A Hyprland desktop.** A login screen, a session with a top bar, the Ao
+  themes and a set of keybindings - see "The desktop" below.
 - **Hyprland and QuickShell built from source.** Fedora does not package them,
   so the image build compiles them from pinned release tarballs - see
   "Packages built from source" below.
@@ -81,10 +81,11 @@ that you can delete:
   (`build_files/sysfiles/usr/lib/systemd/logind.conf.d/10-lid-docked.conf`)
   ignores the lid when the laptop is docked or on mains power, so you can keep
   working on an external screen. On battery, closing the lid still suspends.
-- **A desktop package set** in `build_files/rpm_packages` - Alacritty, fuzzel,
-  Nautilus, Firefox, mako, PipeWire, fonts and icon themes, plus command line
-  tools such as `bat`, `btop`, `distrobox`, `fastfetch`, `fzf`, `helix`,
-  `neovim`, `ripgrep`, `tmux` and `zoxide` - all in one flat alphabetical list.
+- **A desktop package set** in `build_files/rpm_packages` - kitty, fuzzel (a
+  spare launcher), Dolphin, Firefox, Chromium, mako, PipeWire, Cascadia Mono
+  NF as the monospace font, icon themes, plus command line tools such as
+  `bat`, `btop`, `distrobox`, `fastfetch`, `fzf`, `helix`, `neovim`,
+  `ripgrep`, `tmux` and `zoxide` - all in one flat alphabetical list.
 - **Tuatara, csvdt and facematch.** Our own programs, installed from their
   newest release on every build - see section 5a of `build.sh`.
 - **MEGA and Tailscale.** MEGAcmd from MEGA's own signed repository, with
@@ -108,30 +109,38 @@ YubiKey for `sudo`, and changing the firewalld default zone.
 
 ## The desktop
 
-**Session and login.** `greetd` runs the login screen, `tuigreet`, on the
-first virtual terminal (section 8a of `build.sh`). It lists every session in
-`/usr/share/wayland-sessions` and starts Niwaniwa unless you pick another; it
-remembers the last user and session. The session entry is
-`usr/share/wayland-sessions/niwaniwa.desktop`, and it runs `niwaniwa-session`,
-which starts Hyprland with `start-hyprland`. The default boot target is
-`graphical.target`.
+**Session and login.** `greetd` runs the login screen on the first virtual
+terminal (section 8a of `build.sh`). The screen is `greeter.qml` in the
+QuickShell configuration, in the same colours as the bar, shown by a Hyprland
+of its own (`/usr/share/niwaniwa/greeter/hyprland.lua`) that has no key
+bindings, so nothing can be started from it before a login. greetd checks the
+password with PAM; the screen runs as the unprivileged `greetd` account and
+only passes on what is typed. It lists every session in
+`/usr/share/wayland-sessions` and starts Niwaniwa unless you pick another
+(`F2` picks the next user, `F3` the next session), and it remembers the last
+user and session. The keyboard layout is the one set at installation. The
+session entry is `usr/share/wayland-sessions/niwaniwa.desktop`, and it runs
+`niwaniwa-session`, which starts Hyprland with `start-hyprland`. The session
+also starts the XDG autostart entries (`/etc/xdg/autostart`,
+`~/.config/autostart`) as systemd user services, so the network and Bluetooth
+tray icons and the VM clipboard agent run; entries meant only for other
+desktops are skipped. The default boot target is `graphical.target`.
 
-**Bar and dock.** The shell is a small QuickShell configuration in
+**Bar.** The shell is a small QuickShell configuration in
 `/etc/xdg/quickshell/niwaniwa/`, started with `qs -c niwaniwa` when the session
-starts, with a bar on every screen and a dock when it is turned on:
+starts, with a bar on every screen:
 
 | File | Purpose |
 | --- | --- |
-| `shell.qml` | Puts a bar on every screen, and a dock when the `dock` setting is on. |
+| `shell.qml` | Puts a bar on every screen. |
 | `Bar.qml` | The top bar: workspaces and the active workspace's layout on the left, the window title in the middle, installed applets, tray, volume, battery and clock on the right. |
 | `BarApplets.qml` | Loads the applets other packages install; see [Bar applets](#bar-applets). |
-| `Dock.qml` | The dock: pinned applications, then the applications of any other open windows. A dot marks an application with a window open. |
-| `Theme.qml` | Colours, font and sizes shared by the bar, the dock and the applets, read from the current theme. |
+| `Launcher.qml` | The application launcher on `Super+Space`: type to search the installed applications, Enter starts one. Those you start most often come first among equal matches; the counts are in `~/.local/state/niwaniwa/launcher-history`. |
+| `Theme.qml` | Colours, font and sizes shared by the bar, the applets and the login screen, read from the current theme. |
 | `Settings.qml` | The settings the shell reads; see "Settings and themes" below. |
 
 A copy of that directory in `~/.config/quickshell/niwaniwa/` is used instead of
-the image's. The pinned dock applications are a list near the top of
-`Dock.qml`, so changing them means keeping such a copy.
+the image's.
 
 **Layouts.** Each workspace is either tiled, using Hyprland's dwindle layout,
 or scrolling, where windows sit in a row you scroll along. `Super+L` switches
@@ -143,16 +152,24 @@ be floated with `Super+T`.
 
 **Keybindings.** See [Keybindings](#keybindings) below.
 
+**In a virtual machine.** The image carries the guest tools for QEMU/KVM
+(virt-manager, GNOME Boxes), VMware, VirtualBox and Hyper-V; each starts only
+on its own hypervisor (section 8b of `build.sh`). In a VM the screen follows
+the window's size: `niwaniwa-vm-display`, started with the session, reloads
+Hyprland when the virtual graphics card announces a new size, so Hyprland
+picks it up. In virt-manager turn on *View → Scale Display → Auto resize VM
+with window*. Hyprland also draws the cursor itself in a VM, where the
+hardware cursor is often invisible.
+
 **Settings and themes.** Settings are `key=value` lines. The defaults are
 in `/usr/share/niwaniwa/settings`, and your own go in
 `~/.config/niwaniwa/settings`, where a key wins over the default.
 `niwaniwa-settings` prints them and `niwaniwa-settings set <key> <value>`
-changes one. The bar and the dock follow a change at once.
+changes one. The bar follows a change at once.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `theme` | `ao` | The theme. |
-| `dock` | `false` | Whether the dock is shown. Turn it on with `niwaniwa-settings set dock true`. |
 
 A theme is a folder in Omarchy's theme format: `colors.toml` for the
 palette and whether it is dark or light, `hyprland.lua` for the window
@@ -163,9 +180,12 @@ wallpaper, the default) and Ao Light, from
 themes go in `~/.config/niwaniwa/themes/`, where a theme with the same name
 as one in the image takes its place. `niwaniwa-theme` lists the themes,
 `niwaniwa-theme <name>` switches, and `Super+Ctrl+Shift+Space` moves to the
-next one. Switching sets the bar's and dock's colours, the borders, the
+next one. Switching sets the bar's colours, the borders, the
 wallpaper (drawn by swaybg) and GTK's dark or light preference, which
-Firefox, Nautilus and other GTK applications follow.
+Firefox and other GTK applications follow. Qt applications such as Dolphin
+get the theme's own colours: `niwaniwa-theme` writes them into
+`~/.config/kdeglobals`, which KDE's platform theme (`plasma-integration`)
+reads, and running applications change at once.
 
 **Your own configuration.** The defaults live in the image, in
 `/usr/share/niwaniwa/hypr/niwaniwa.lua`, and are replaced by every update.
@@ -189,9 +209,9 @@ own configuration" above).
 
 | Keys | Action |
 | --- | --- |
-| `Super+Return` | Terminal (Alacritty) |
-| `Super+Space` | Launcher (fuzzel) |
-| `Super+Shift+F` | Files (Nautilus) |
+| `Super+Return` | Terminal (kitty) |
+| `Super+Space` | Application launcher |
+| `Super+Shift+F` | Files (Dolphin) |
 | `Super+Shift+B` or `Super+Shift+Return` | Browser (Firefox) |
 | `Super+Shift+N` | Editor (Tuatara) |
 
@@ -472,8 +492,9 @@ rides the newest, so it can never be pruned away. Change
 | `build_files/sysfiles/usr/share/niwaniwa/hypr/niwaniwa.lua` | The desktop's Hyprland defaults and keybindings. Replaced by updates. |
 | `build_files/sysfiles/usr/share/niwaniwa/hypr/hyprland.lua` | The starter file copied to `~/.config/hypr/` on first login. |
 | `build_files/sysfiles/usr/share/wayland-sessions/niwaniwa.desktop` | The session entry the login screen lists. |
-| `build_files/sysfiles/etc/xdg/quickshell/niwaniwa/` | The QuickShell bar, dock, theme and settings (`*.qml`). |
-| `build_files/sysfiles/usr/share/niwaniwa/settings` | The default settings: theme and dock. |
+| `build_files/sysfiles/etc/xdg/quickshell/niwaniwa/` | The QuickShell bar, theme and settings (`*.qml`), and the login screen (`greeter.qml`). |
+| `build_files/sysfiles/usr/share/niwaniwa/greeter/hyprland.lua` | The Hyprland that shows the login screen. |
+| `build_files/sysfiles/usr/share/niwaniwa/settings` | The default settings. |
 | `build_files/sysfiles/usr/lib/tmpfiles.d/10-image-var-dirs.conf` | Recreates the `/var` directories the installed packages expect, on every boot. |
 | `build_files/sysfiles/usr/lib/bootc/kargs.d/00-graphical-boot.toml` | Kernel arguments (`rhgb quiet`) so plymouth draws a boot splash. |
 | `build_files/sysfiles/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/10-stage-only.conf` | Makes the update timer stage updates without rebooting. |

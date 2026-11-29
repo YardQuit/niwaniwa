@@ -8,6 +8,3 @@
 # /usr/share/niwaniwa/themes/, in Omarchy's theme format. "niwaniwa-theme"
 # lists them.
 theme=ao
-
-# The dock at the bottom of the screen: true or false.
-dock=false

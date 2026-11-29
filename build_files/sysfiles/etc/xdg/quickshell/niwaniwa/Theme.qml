@@ -1,4 +1,4 @@
-// Colours and sizes shared by the bar, the dock and the bar applets.
+// Colours and sizes shared by the bar, the bar applets and the login screen.
 //
 // The colours come from the current theme's colors.toml (Omarchy's theme
 // format), found in ~/.config/niwaniwa/themes/<theme>/ or else in
@@ -27,10 +27,9 @@ Singleton {
     readonly property color urgent: colors.red || "#fa7970"
     readonly property bool dark: (colors.mode || "dark") !== "light"
 
-    readonly property string font: "JetBrains Mono"
+    readonly property string font: "Cascadia Mono NF"
     readonly property int fontSize: 13
     readonly property int barHeight: 30
-    readonly property int dockIconSize: 40
 
     // Reads the key = "value" lines of a colors.toml; other lines are ignored.
     function parse(text) {

@@ -1,0 +1,27 @@
+#!/usr/bin/bash
+#
+# niwaniwa-vm-display - keeps the screen the size of the virtual machine's
+# window. Started with the session; exits at once on real hardware.
+#
+# Usage:
+#   niwaniwa-vm-display
+#
+# When the window of a virtual machine is resized (virt-manager and GNOME
+# Boxes with "resize guest with window", VirtualBox, VMware), the virtual
+# graphics card announces a new preferred screen size with a udev "change"
+# event on the drm subsystem. Hyprland keeps the mode it chose at login, so
+# this waits for those events and reloads Hyprland's configuration, which
+# picks the "preferred" mode again. A reload rather than a monitor rule of its
+# own, so the monitor lines in ~/.config/hypr/hyprland.lua still apply.
+#
+# A resize sends a burst of events; they are taken together, and Hyprland is
+# reloaded once the burst has been quiet for half a second.
+set -euo pipefail
+
+systemd-detect-virt --vm --quiet || exit 0
+
+udevadm monitor --udev --subsystem-match=drm | while read -r line; do
+    [[ ${line} == *" change "* ]] || continue
+    while read -r -t 0.5 _; do :; done
+    hyprctl reload >/dev/null 2>&1 || true
+done

@@ -1,0 +1,26 @@
+#!/usr/bin/bash
+#
+# niwaniwa-greeter - the login screen greetd runs, as the greetd account.
+#
+# Usage (from /etc/greetd/config.toml):
+#   niwaniwa-greeter
+#
+# Shows the graphical login screen: Hyprland with
+# /usr/share/niwaniwa/greeter/hyprland.lua, which runs greeter.qml from the
+# niwaniwa QuickShell configuration. When Hyprland or the screen cannot start
+# (a graphics problem, a broken update), it falls back to tuigreet, the text
+# login, so a person is never shut out of their machine.
+set -uo pipefail
+
+failed="${XDG_RUNTIME_DIR:-/tmp}/niwaniwa-greeter-failed"
+rm -f "${failed}"
+
+## The greeter's Hyprland writes the marker when the QML screen exits with an
+## error; a crash of Hyprland itself shows in its exit status.
+if Hyprland --config /usr/share/niwaniwa/greeter/hyprland.lua >/dev/null 2>&1 && [ ! -e "${failed}" ]; then
+    exit 0
+fi
+
+rm -f "${failed}"
+exec tuigreet --time --remember --remember-user-session --asterisks \
+    --sessions /usr/share/wayland-sessions --cmd niwaniwa-session

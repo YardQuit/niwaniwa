@@ -13,15 +13,17 @@
 # that is what the split prevents.
 
 adwaita-icon-theme
-alacritty
 bat
 blueman
 bluez
 brightnessctl
 btop
+cascadia-mono-nf-fonts
+chromium
 cliphist
 distrobox
 dnf5-plugins
+dolphin
 fastfetch
 fd-find
 firefox
@@ -35,24 +37,24 @@ google-noto-sans-fonts
 grim
 helix
 htop
-jetbrains-mono-fonts-all
 jq
+kitty
 libnotify
 linux-firmware
 mako
 mesa-dri-drivers
 mesa-vulkan-drivers
-nautilus
 neovim
 network-manager-applet
 NetworkManager-tui
 NetworkManager-wifi
 pam_yubico
 papirus-icon-theme
-pavucontrol
+pavucontrol-qt
 pipewire
 pipewire-alsa
 pipewire-pulseaudio
+plasma-integration
 playerctl
 podman-compose
 qt6-qt5compat
@@ -78,7 +80,6 @@ zoxide
 
 # Uncomment what you need.
 # cargo
-# chromium
 # gh
 # git-lfs
 # golang

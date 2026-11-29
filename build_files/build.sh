@@ -186,6 +186,18 @@ pkg_cleanup() {
     rm -rf /var/lib/dnf /run/dnf
 }
 
+## Packages no install in this build may bring in. The KDE applications
+## (Dolphin and the KDE platform theme) recommend, as weak dependencies, the
+## whole Plasma desktop: its shell, KWin, power management and their autostart
+## entries, none of which belong beside Hyprland. PackageKit, the update
+## daemon of package-based systems, comes the same way; on an image it can
+## install nothing, since /usr is read-only, and it would offer updates that
+## bootc delivers.
+NO_INSTALL="PackageKit,plasma-workspace*,plasma-desktop*,kwin*,powerdevil,kaccess,xwaylandvideobridge"
+dnf() {
+    command dnf --setopt=excludepkgs="${NO_INSTALL}" "$@"
+}
+
 ## The rpm_packages list: a name that cannot be installed is recorded and the
 ## build carries on.
 
@@ -210,6 +222,12 @@ fi
 
 install -d -m 0755 /usr/share/image-build
 install -m 0644 "${CTX}/rpm_packages" /usr/share/image-build/rpm_packages
+
+## The exclusions above held: none of the Plasma desktop is in the image.
+if grep -qxE 'plasma-workspace|kwin|plasma-desktop|powerdevil|PackageKit' <<< "$(rpm -qa --qf '%{NAME}\n')"; then
+    echo "The Plasma desktop or PackageKit got into the image" >&2
+    exit 1
+fi
 
 rpm -q --whatprovides ${PACKAGES} 2>&1 \
     | sed -n 's/^no package provides //p' \
@@ -889,10 +907,12 @@ chmod 0644 /usr/share/bash-completion/completions/tailscale \
 ## 8a. The login screen and the desktop session
 #############################################################################
 ##
-## greetd runs the login screen, tuigreet, on the first virtual terminal. It
-## offers every session in /usr/share/wayland-sessions and starts Niwaniwa
-## (niwaniwa-session, from build_files/sysfiles) unless another is chosen.
-## --remember keeps the last user and session in /var/cache/tuigreet, which a
+## greetd runs the login screen on the first virtual terminal: niwaniwa-greeter
+## (from build_files/sysfiles), the QuickShell screen in a Hyprland without key
+## bindings. It offers every session in /usr/share/wayland-sessions and starts
+## Niwaniwa (niwaniwa-session) unless another is chosen. tuigreet, the text
+## login, stays as its fallback for when the graphical screen cannot start.
+## Each keeps the last user and session in /var/cache, in directories a
 ## tmpfiles.d rule in section 10's file creates.
 
 pkg_install greetd tuigreet
@@ -902,12 +922,33 @@ cat > /etc/greetd/config.toml <<'GREETD'
 vt = 1
 
 [default_session]
-command = "tuigreet --time --remember --remember-user-session --asterisks --sessions /usr/share/wayland-sessions --cmd niwaniwa-session"
+command = "niwaniwa-greeter"
 user = "greetd"
 GREETD
 
 systemctl enable greetd.service
 systemctl set-default graphical.target
+
+
+#############################################################################
+## 8b. Running as a virtual machine guest
+#############################################################################
+##
+## The guest tools for the common hypervisors, so the image works as well in
+## a virtual machine as on hardware: QEMU/KVM (qemu-guest-agent, and
+## spice-vdagent for virt-manager and GNOME Boxes), VMware (open-vm-tools),
+## VirtualBox (virtualbox-guest-additions) and Hyper-V (hyperv-daemons).
+## Each service starts only on its own hypervisor - a ConditionVirtualization
+## line or a device it binds to - so on hardware they cost disk space and
+## nothing else. Their packages enable them; hypervfcopyd is the exception and
+## is enabled here.
+##
+## Following the window's size is done by niwaniwa-vm-display, which the
+## session starts and which exits at once on hardware; niwaniwa.lua also
+## turns off the hardware cursor in a VM.
+
+pkg_install qemu-guest-agent spice-vdagent open-vm-tools virtualbox-guest-additions hyperv-daemons
+systemctl enable hypervfcopyd.service
 
 
 #############################################################################
