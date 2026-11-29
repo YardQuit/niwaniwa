@@ -13,20 +13,18 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" 
 hl.env("QT_QPA_PLATFORM", "wayland")
 hl.env("XCURSOR_SIZE", "24")
 
--- The keyboard layout set at installation (localectl set-x11-keymap), so that
--- the password is typed on the layout the person expects.
-local layout, variant = "us", ""
-local keyboard = io.open("/etc/X11/xorg.conf.d/00-keyboard.conf", "r")
-if keyboard then
-    for line in keyboard:lines() do
-        layout = line:match('Option%s+"XkbLayout"%s+"([^"]+)"') or layout
-        variant = line:match('Option%s+"XkbVariant"%s+"([^"]*)"') or variant
-    end
-    keyboard:close()
-end
+-- The keyboard layout set for the computer (at installation, or in Settings >
+-- Keyboard for the login screen), so that the password is typed on the
+-- layout the person expects.
+local keyboard = dofile("/usr/share/niwaniwa/hypr/system-keyboard.lua")
 
 hl.config({
-    input = { kb_layout = layout, kb_variant = variant, numlock_by_default = true },
+    input = {
+        kb_layout = keyboard.layout,
+        kb_variant = keyboard.variant,
+        kb_options = keyboard.options,
+        numlock_by_default = true,
+    },
     animations = { enabled = false },
     misc = {
         force_default_wallpaper = 0,

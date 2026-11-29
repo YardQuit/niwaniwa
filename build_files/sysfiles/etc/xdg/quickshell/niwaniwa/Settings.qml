@@ -26,6 +26,16 @@ Singleton {
     // The theme's name (see Theme.qml).
     readonly property string theme: values.theme || "ao"
 
+    // Changes settings for this account, all in one write, through
+    // niwaniwa-settings, which also tells whatever applies them:
+    // save({ key: value, ... }).
+    function save(changes) {
+        const command = ["niwaniwa-settings", "set"];
+        for (const key in changes)
+            command.push(key, String(changes[key]));
+        Quickshell.execDetached(command);
+    }
+
     // Turns "key=value" lines into an object; other lines are ignored.
     function parse(text) {
         const result = {};

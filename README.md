@@ -175,6 +175,10 @@ QuickShell like the bar and in the same colours. Its panels:
 | Power | The battery, the power mode (performance, balanced, power saver), and when the screen locks and turns off and when the computer suspends, separately on AC and on battery. |
 | Network | Wi-Fi on or off, its networks (connect, password, forget) and the wired connections. VPN, enterprise Wi-Fi and fixed addresses open `nm-connection-editor`. |
 | Bluetooth | The adapter on or off and visible, pairing, connecting and forgetting devices. Pairing questions come from `niwaniwa-bluetooth-agent`. |
+| Keyboard | Layouts and the key to switch between them, Caps Lock and the compose key, key repeat; and the computer's layout (for the login screen) through `localectl`. |
+| Mouse & touchpad | Pointer speed and acceleration, left-handed, natural scrolling for mouse and touchpad, tap to click, touchpad off while typing. |
+| Users | Your name on the login screen and your picture (through AccountsService), and your password (`passwd` in a terminal). |
+| About | The computer's name, the system and its image, the hardware, and updates: a staged update and a check for a newer image. |
 
 It changes things through the same commands and files you would use by hand,
 so it keeps no state of its own. The app is `control-center.qml` and the
@@ -194,6 +198,17 @@ changes one. The bar follows a change at once.
 | `suspend_ac` | `0` | Seconds idle on AC before the computer suspends; `0` is never. |
 | `screen_off_battery` | `180` | As `screen_off_ac`, on battery. |
 | `suspend_battery` | `300` | As `suspend_ac`, on battery. |
+| `kb_layout`, `kb_variant`, `kb_options` | (empty) | Keyboard layouts (`us,no`), their variants and XKB options, as Hyprland takes them. An empty layout means the computer's, set at installation. |
+| `repeat_rate`, `repeat_delay` | `25`, `600` | Key repeat: keys a second, and milliseconds before it starts. |
+| `pointer_speed` | `0` | From `-1` to `1`. |
+| `pointer_acceleration`, `left_handed` | `true`, `false` | |
+| `mouse_natural_scroll`, `touchpad_natural_scroll` | `false`, `true` | |
+| `touchpad_tap_to_click`, `touchpad_disable_while_typing` | `true`, `true` | |
+
+The keyboard, mouse and touchpad settings are read by `niwaniwa.lua`, and
+`niwaniwa-settings set` reloads Hyprland when one changes; lines of your own
+in `~/.config/hypr/hyprland.lua` still win. `niwaniwa-settings set` takes
+several key and value pairs at once.
 
 The idle times are carried out by `niwaniwa-idle`, started with the
 session, which runs hypridle with the times for the power source in use

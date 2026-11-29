@@ -59,6 +59,17 @@ if niwaniwa-settings set 'bad key' x 2>/dev/null; then
 else
     ok "a key with a space is refused"
 fi
+niwaniwa-settings set kb_layout us,no kb_variant ,nodeadkeys
+check "several settings in one call" "us,no ,nodeadkeys" \
+    "$(niwaniwa-settings get kb_layout) $(niwaniwa-settings get kb_variant)"
+check "input settings reload Hyprland once" "1" "$(grep -c '^hyprctl reload' "${LOG}")"
+niwaniwa-settings set kb_layout fr 'bad key' x 2>/dev/null
+check "one bad pair writes none of them" "us,no" "$(niwaniwa-settings get kb_layout)"
+if niwaniwa-settings set kb_layout 2>/dev/null; then
+    fail "a key without a value is refused"
+else
+    ok "a key without a value is refused"
+fi
 
 echo "themes"
 list="$(niwaniwa-theme)"

@@ -1,0 +1,75 @@
+#!/usr/bin/bash
+#
+# Checks niwaniwa's Hyprland configurations with Hyprland's own
+# --verify-config inside a built image: the session's defaults, with and
+# without an account's settings and monitors.lua, and the login screen's.
+#
+# Usage:
+#   ./tests/hyprland-config.test.sh [image]
+#
+# The image defaults to localhost/niwaniwa:latest; without podman or that
+# image the test is skipped. /usr/share/niwaniwa is mounted read-only from
+# this checkout and HOME is a temporary directory, so nothing of the host's
+# is read.
+#
+# set -e is deliberately absent: this reports rather than aborts.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+IMAGE="${1:-localhost/niwaniwa:latest}"
+
+PASS=0
+FAIL=0
+ok()   { echo "  ok    $1"; PASS=$((PASS + 1)); }
+fail() { echo "  FAIL  $1"; FAIL=$((FAIL + 1)); }
+
+if ! command -v podman >/dev/null || ! podman image exists "${IMAGE}" 2>/dev/null; then
+    echo "skipped: no podman or no image ${IMAGE}"
+    exit 0
+fi
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "${WORK}"' EXIT
+mkdir -p "${WORK}/home/.config/niwaniwa"
+chmod -R 0755 "${WORK}"
+
+verify() {  # $1: description, $2: configuration under /usr/share/niwaniwa
+    local out
+    out="$(podman run --rm --user 973:973 --network=none -e XDG_RUNTIME_DIR=/tmp/rt -e HOME=/home/test \
+        -v "${ROOT}/build_files/sysfiles/usr/share/niwaniwa:/usr/share/niwaniwa:ro,Z" \
+        -v "${WORK}/home:/home/test:ro,Z" "${IMAGE}" \
+        bash -c "mkdir -m700 -p /tmp/rt; Hyprland --verify-config --config /usr/share/niwaniwa/$2" 2>&1)"
+    if grep -qx 'config ok' <<< "${out}"; then
+        ok "$1"
+    else
+        fail "$1"
+        tail -n 8 <<< "${out}" | sed 's/^/        /'
+    fi
+}
+
+verify "the session's defaults" hypr/niwaniwa.lua
+verify "the login screen" greeter/hyprland.lua
+
+cat > "${WORK}/home/.config/niwaniwa/settings" <<'SETTINGS'
+kb_layout=us,no
+kb_variant=,nodeadkeys
+kb_options=grp:alt_shift_toggle,caps:escape
+repeat_rate=40
+repeat_delay=250
+pointer_speed=-0.5
+pointer_acceleration=false
+mouse_natural_scroll=true
+left_handed=true
+touchpad_tap_to_click=false
+SETTINGS
+cat > "${WORK}/home/.config/niwaniwa/monitors.lua" <<'LUA'
+hl.monitor({ output = "Virtual-1", mode = "preferred", position = "auto", scale = 1, transform = 0 })
+LUA
+verify "with an account's settings and monitors.lua" hypr/niwaniwa.lua
+
+printf 'repeat_rate=fast\npointer_acceleration=maybe\n' > "${WORK}/home/.config/niwaniwa/settings"
+verify "settings that are not numbers or true/false fall back to the defaults" hypr/niwaniwa.lua
+
+echo
+echo "${PASS} passed, ${FAIL} failed"
+[ "${FAIL}" -eq 0 ]

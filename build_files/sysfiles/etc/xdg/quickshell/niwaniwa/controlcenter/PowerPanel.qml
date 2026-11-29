@@ -27,7 +27,7 @@ Panel {
         property bool custom: !presets.includes(seconds)
 
         function save(value) {
-            Quickshell.execDetached(["niwaniwa-settings", "set", key, String(value)]);
+            Settings.save({ [key]: value });
         }
 
         spacing: 8

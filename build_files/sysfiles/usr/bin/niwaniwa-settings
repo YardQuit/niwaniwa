@@ -5,13 +5,15 @@
 # Usage:
 #   niwaniwa-settings                  print every setting and its value
 #   niwaniwa-settings get <key>        print one setting's value
-#   niwaniwa-settings set <key> <value>
-#                                      change a setting for this account
+#   niwaniwa-settings set <key> <value> [<key> <value> ...]
+#                                      change settings for this account, all
+#                                      in one write
 #
 # The defaults are in /usr/share/niwaniwa/settings; "set" writes the account's
 # own ~/.config/niwaniwa/settings, where a key wins over the default. Both are
 # "key=value" lines. The bar notices a change at once; the theme is applied
-# by niwaniwa-theme, and the idle times by niwaniwa-idle, which is told here.
+# by niwaniwa-theme, the idle times by niwaniwa-idle, which is told here, and
+# the keyboard, mouse and touchpad by niwaniwa.lua, reloaded here.
 set -euo pipefail
 
 ## NIWANIWA_DATA_DIR replaces /usr/share/niwaniwa, for the tests.
@@ -34,21 +36,39 @@ case "${1:-}" in
         all | sed -n "s/^$2=//p"
         ;;
     set)
-        [ $# -eq 3 ] || { echo "Usage: niwaniwa-settings set <key> <value>" >&2; exit 2; }
-        [[ $2 =~ ^[A-Za-z0-9_]+$ ]] || { echo "Not a setting name: $2" >&2; exit 2; }
-        [[ $3 != *$'\n'* ]] || { echo "A value is one line." >&2; exit 2; }
+        shift
+        [ $# -ge 2 ] && [ $(($# % 2)) -eq 0 ] \
+            || { echo "Usage: niwaniwa-settings set <key> <value> [<key> <value> ...]" >&2; exit 2; }
+        ## Every pair is checked before anything is written.
+        args=("$@")
+        for ((i = 0; i < $#; i += 2)); do
+            [[ ${args[i]} =~ ^[A-Za-z0-9_]+$ ]] || { echo "Not a setting name: ${args[i]}" >&2; exit 2; }
+            [[ ${args[i + 1]} != *$'\n'* ]] || { echo "A value is one line." >&2; exit 2; }
+        done
         mkdir -p "$(dirname "${USER_FILE}")"
         touch "${USER_FILE}"
-        { grep -vE "^[[:space:]]*$2[[:space:]]*=" "${USER_FILE}" || true; echo "$2=$3"; } > "${USER_FILE}.new"
+        cp "${USER_FILE}" "${USER_FILE}.new"
+        idle=0
+        input=0
+        for ((i = 0; i < $#; i += 2)); do
+            key="${args[i]}"
+            { grep -vE "^[[:space:]]*${key}[[:space:]]*=" "${USER_FILE}.new" || true; echo "${key}=${args[i + 1]}"; } \
+                > "${USER_FILE}.next"
+            mv "${USER_FILE}.next" "${USER_FILE}.new"
+            case "${key}" in
+                screen_off_*|suspend_*) idle=1 ;;
+                kb_*|repeat_*|pointer_*|mouse_*|touchpad_*|left_handed) input=1 ;;
+            esac
+        done
         mv "${USER_FILE}.new" "${USER_FILE}"
         ## The shell watches the file too, but may have started before it existed.
         qs -c niwaniwa ipc call settings reload >/dev/null 2>&1 || true
-        case "$2" in
-            screen_off_*|suspend_*) niwaniwa-idle reload 2>/dev/null || true ;;
-        esac
+        [ "${idle}" = 0 ] || niwaniwa-idle reload 2>/dev/null || true
+        ## Hyprland reads the input settings when its configuration loads.
+        [ "${input}" = 0 ] || hyprctl reload >/dev/null 2>&1 || true
         ;;
     *)
-        echo "Usage: niwaniwa-settings [get <key> | set <key> <value>]" >&2
+        echo "Usage: niwaniwa-settings [get <key> | set <key> <value> ...]" >&2
         exit 2
         ;;
 esac

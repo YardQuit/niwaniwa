@@ -20,3 +20,22 @@ screen_off_ac=600
 suspend_ac=0
 screen_off_battery=180
 suspend_battery=300
+
+# The keyboard: layouts, comma-separated (us,no), their variants in the same
+# order (",dvorak"), and XKB options (grp:alt_shift_toggle,caps:escape).
+# An empty kb_layout means the computer's layout, set at installation.
+kb_layout=
+kb_variant=
+kb_options=
+# Key repeat: keys a second, and the wait in milliseconds before it starts.
+repeat_rate=25
+repeat_delay=600
+
+# Mouse and touchpad. pointer_speed goes from -1 (slow) to 1 (fast).
+pointer_speed=0
+pointer_acceleration=true
+mouse_natural_scroll=false
+left_handed=false
+touchpad_natural_scroll=true
+touchpad_tap_to_click=true
+touchpad_disable_while_typing=true

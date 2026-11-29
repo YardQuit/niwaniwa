@@ -66,10 +66,59 @@ hl.config({
     dwindle = { preserve_split = true },
     scrolling = { fullscreen_on_one_column = true },
     misc = { force_default_wallpaper = 0, disable_hyprland_logo = true },
+    input = { follow_mouse = 1 },
+})
+
+------------------------------------------------------------------------------
+-- Keyboard, mouse and touchpad, as set in Settings (niwaniwa-settings)
+------------------------------------------------------------------------------
+
+-- The settings: the image's defaults, then the account's own, where a key
+-- wins. "key=value" lines, as niwaniwa-settings reads them.
+local settings = {}
+for _, path in ipairs({ "/usr/share/niwaniwa/settings", config_home .. "/niwaniwa/settings" }) do
+    local file = io.open(path, "r")
+    if file then
+        for line in file:lines() do
+            local key, value = line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
+            if key then
+                settings[key] = value
+            end
+        end
+        file:close()
+    end
+end
+
+local function flag(key, default)
+    if settings[key] == "true" then return true end
+    if settings[key] == "false" then return false end
+    return default
+end
+
+local function number(key, default)
+    return tonumber(settings[key] or "") or default
+end
+
+-- No layout of the account's own means the computer's (system-keyboard.lua).
+local keyboard = dofile("/usr/share/niwaniwa/hypr/system-keyboard.lua")
+local own_layout = (settings.kb_layout or "") ~= ""
+
+hl.config({
     input = {
-        kb_layout = "us",
-        follow_mouse = 1,
-        touchpad = { natural_scroll = true },
+        kb_layout = own_layout and settings.kb_layout or keyboard.layout,
+        kb_variant = own_layout and (settings.kb_variant or "") or keyboard.variant,
+        kb_options = own_layout and (settings.kb_options or "") or keyboard.options,
+        repeat_rate = number("repeat_rate", 25),
+        repeat_delay = number("repeat_delay", 600),
+        sensitivity = number("pointer_speed", 0),
+        accel_profile = flag("pointer_acceleration", true) and "adaptive" or "flat",
+        natural_scroll = flag("mouse_natural_scroll", false),
+        left_handed = flag("left_handed", false),
+        touchpad = {
+            natural_scroll = flag("touchpad_natural_scroll", true),
+            tap_to_click = flag("touchpad_tap_to_click", true),
+            disable_while_typing = flag("touchpad_disable_while_typing", true),
+        },
     },
 })
 

@@ -5,7 +5,8 @@
 # Usage:
 #   niwaniwa-control-center            open on the first panel
 #   niwaniwa-control-center <panel>    open on a panel: appearance, displays,
-#                                      sound, power, network, bluetooth
+#                                      sound, power, network, bluetooth,
+#                                      keyboard, mouse, users, about
 #
 # The app is control-center.qml in the niwaniwa QuickShell configuration; a
 # copy in ~/.config/quickshell/niwaniwa/ is used instead of the image's, as

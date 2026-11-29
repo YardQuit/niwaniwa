@@ -27,6 +27,10 @@ ShellRoot {
         { id: "power", name: "Power", icon: "battery", source: "controlcenter/PowerPanel.qml" },
         { id: "network", name: "Network", icon: "network-wireless", source: "controlcenter/NetworkPanel.qml" },
         { id: "bluetooth", name: "Bluetooth", icon: "bluetooth", source: "controlcenter/BluetoothPanel.qml" },
+        { id: "keyboard", name: "Keyboard", icon: "preferences-desktop-keyboard", source: "controlcenter/KeyboardPanel.qml" },
+        { id: "mouse", name: "Mouse & touchpad", icon: "preferences-desktop-mouse", source: "controlcenter/MousePanel.qml" },
+        { id: "users", name: "Users", icon: "system-users", source: "controlcenter/UsersPanel.qml" },
+        { id: "about", name: "About", icon: "help-about", source: "controlcenter/AboutPanel.qml" },
     ]
     property int current: Math.max(0, panels.findIndex(p => p.id === Quickshell.env("NIWANIWA_SETTINGS_PANEL")))
 
