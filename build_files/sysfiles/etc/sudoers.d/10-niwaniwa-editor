@@ -1,0 +1,5 @@
+## Tuatara is the image's only editor, so sudoedit and visudo use it rather
+## than vi, and commands run with sudo (systemctl edit, crontab -e) see the
+## caller's choice of editor.
+Defaults editor=/usr/bin/tuatara
+Defaults env_keep += "EDITOR VISUAL SYSTEMD_EDITOR"

@@ -91,12 +91,15 @@ that you can delete:
 - **A desktop package set** in `build_files/rpm_packages` - kitty, fuzzel (a
   spare launcher), Dolphin, Firefox, Chromium, mako, PipeWire, Cascadia Mono
   NF as the monospace font, icon themes, plus command line tools such as
-  `bat`, `btop`, `distrobox`, `fastfetch`, `fzf`, `helix`, `neovim`,
-  `ripgrep`, `tmux` and `zoxide` - all in one flat alphabetical list.
+  `bat`, `btop`, `distrobox`, `fastfetch`, `fzf`, `ripgrep`, `tmux` and
+  `zoxide` - all in one flat alphabetical list.
 - **Tuatara, csvdt and facematch.** Our own programs, installed from their
   newest release on every build - see section 5a of `build.sh`. Beside them
   comes what Tuatara and its packages use: LibreOffice Writer, Calc and
   Impress for Office files, XeLaTeX for Org export to PDF, and WeasyPrint.
+- **Tuatara as the only editor.** The base image's nano and vi are removed,
+  and `EDITOR` and `VISUAL` name Tuatara, so `git commit`, `sudoedit`,
+  `visudo` and `systemctl edit` open it in the terminal.
 - **MEGA and Tailscale.** MEGAcmd from MEGA's own signed repository, with
   [megacmd-applet](https://github.com/YardQuit/megacmd-applet)'s core and its
   sync engine started at login (section 5b), and Tailscale from Fedora with
@@ -619,7 +622,7 @@ the build log has expired:
 
 ```bash
 cat /usr/share/image-build/skipped-packages       # what did not arrive
-grep -x helix /usr/share/image-build/rpm_packages # was it even asked for?
+grep -x btop /usr/share/image-build/rpm_packages  # was it even asked for?
 ```
 
 Between them those two answer the question you actually have when a tool is

@@ -421,6 +421,18 @@ exec /usr/lib/facematch/AppRun "$@"
 WRAPPER
 chmod 0755 /usr/bin/facematch
 
+## Tuatara is the image's one text editor. The base image brings nano, which
+## its nano-default-editor package sets as EDITOR, and vi from vim-minimal;
+## nothing depends on either. EDITOR and VISUAL name Tuatara instead
+## (/etc/profile.d/niwaniwa-editor.sh), and a sudoers drop-in lets sudo keep
+## them and makes Tuatara the editor of sudoedit and visudo, which would
+## otherwise look for vi. Section 11 checks that no later install brought an
+## editor back.
+dnf -y remove nano nano-default-editor vim-minimal vim-data
+pkg_cleanup
+chmod 0440 /etc/sudoers.d/10-niwaniwa-editor
+visudo -cqf /etc/sudoers.d/10-niwaniwa-editor
+
 
 #############################################################################
 ## 5b. MEGAcmd and megacmd-applet
@@ -1568,6 +1580,14 @@ rm -rf /run/selinux-policy
 ## 10-image-var-dirs.conf copies it back where it is missing.
 install -D -m 0644 /var/lib/authselect/checksum /usr/share/niwaniwa/authselect-checksum
 rm -f /var/lib/authselect/checksum
+
+## Tuatara is still the only editor: no install after section 5a pulled one
+## back in as a dependency.
+if grep -qxE 'nano|vim-minimal|vim-enhanced|neovim|helix|emacs|micro|gnome-text-editor|kwrite|kate' \
+        <<< "$(rpm -qa --qf '%{NAME}\n')"; then
+    echo "ERROR: an editor other than Tuatara got into the image" >&2
+    exit 1
+fi
 
 
 #############################################################################

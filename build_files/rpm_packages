@@ -34,8 +34,6 @@ gnome-keyring
 google-noto-emoji-fonts
 google-noto-sans-fonts
 grim
-helix
-htop
 jq
 kitty
 libnotify
@@ -43,7 +41,6 @@ linux-firmware
 mako
 mesa-dri-drivers
 mesa-vulkan-drivers
-neovim
 NetworkManager-tui
 NetworkManager-wifi
 nm-connection-editor
