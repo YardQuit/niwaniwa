@@ -94,7 +94,9 @@ that you can delete:
   `bat`, `btop`, `distrobox`, `fastfetch`, `fzf`, `helix`, `neovim`,
   `ripgrep`, `tmux` and `zoxide` - all in one flat alphabetical list.
 - **Tuatara, csvdt and facematch.** Our own programs, installed from their
-  newest release on every build - see section 5a of `build.sh`.
+  newest release on every build - see section 5a of `build.sh`. Beside them
+  comes what Tuatara and its packages use: LibreOffice Writer, Calc and
+  Impress for Office files, XeLaTeX for Org export to PDF, and WeasyPrint.
 - **MEGA and Tailscale.** MEGAcmd from MEGA's own signed repository, with
   [megacmd-applet](https://github.com/YardQuit/megacmd-applet)'s core and its
   sync engine started at login (section 5b), and Tailscale from Fedora with

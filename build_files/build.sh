@@ -384,6 +384,24 @@ TUATARA_RPM=$(github_newest_asset Tuatara-Editor/tuatara '^tuatara-.*\.x86_64\.r
 CSVDT_RPM=$(github_newest_asset YardQuit/csvdt '^csvdt-[0-9].*\.x86_64\.rpm$' no)
 pkg_install "${TUATARA_RPM:?no Tuatara RPM found}" "${CSVDT_RPM:?no csvdt RPM found}"
 
+## What Tuatara's README asks to have beside it, and what its packages run.
+## The RPM's Recommends (bubblewrap, poppler, ImageMagick, bsdtar, 7-Zip,
+## enchant, git and more) arrive with it as weak dependencies; this adds its
+## Suggests and the rest of the README's list. LibreOffice shows Office files
+## as pages; XeLaTeX and the LaTeX packages its Org export uses make PDFs;
+## WeasyPrint draws a message as it looks for the outlook package. The kitty
+## and caldav packages need kitty and secret-tool, already in the image.
+## xclip is left out: Niwaniwa is a Wayland desktop, so wl-clipboard serves.
+## These add features rather than make Tuatara run, so a name a new Fedora
+## drops is skipped, as in rpm_packages.
+pkg_install_optional \
+    libreoffice-calc libreoffice-impress libreoffice-writer weasyprint texlive-xetex \
+    'tex(amsmath.sty)' 'tex(amssymb.sty)' 'tex(booktabs.sty)' 'tex(capt-of.sty)' 'tex(etoc.sty)' \
+    'tex(fancyhdr.sty)' 'tex(float.sty)' 'tex(fontspec.sty)' 'tex(fvextra.sty)' 'tex(geometry.sty)' \
+    'tex(graphicx.sty)' 'tex(hyperref.sty)' 'tex(lastpage.sty)' 'tex(longtable.sty)' 'tex(multicol.sty)' \
+    'tex(rotating.sty)' 'tex(titlesec.sty)' 'tex(ulem.sty)' 'tex(wrapfig.sty)' 'tex(xcolor.sty)' \
+    'tex(xltabular.sty)'
+
 ## facematch is released only as an AppImage. It is unpacked here rather than
 ## run as one, so the image needs no FUSE for it and nothing is written beside
 ## it: the files live read-only under /usr/lib/facematch and a small script on
