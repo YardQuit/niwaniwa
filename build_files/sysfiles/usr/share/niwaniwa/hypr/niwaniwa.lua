@@ -227,7 +227,7 @@ bind("XF86AudioPrev", "playerctl previous", locked)
 ------------------------------------------------------------------------------
 
 -- The XDG autostart entries in /etc/xdg/autostart and ~/.config/autostart
--- (the network and Bluetooth tray icons, the VM clipboard agent)
+-- (the Bluetooth pairing agent, the VM clipboard agent)
 -- run as systemd user services once the environment is imported; entries
 -- meant only for other desktops are skipped by their OnlyShowIn lines.
 hl.on("hyprland.start", function()

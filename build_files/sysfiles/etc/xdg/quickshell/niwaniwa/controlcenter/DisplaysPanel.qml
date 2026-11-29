@@ -3,6 +3,9 @@
 // line per screen, which niwaniwa.lua loads, and reloads Hyprland. Unless
 // the change is kept within 15 seconds, the previous file comes back, so a
 // screen that goes dark puts itself right.
+//
+// A screen's resolution is "Automatic" (Hyprland's preferred mode, the best
+// fit, which follows a virtual machine's window) unless one is picked here.
 
 import QtQuick
 import QtQuick.Layouts
@@ -38,12 +41,24 @@ Panel {
         monitors.running = true;
     }
 
+    // The mode monitors.lua sets for a screen, or "preferred" when it sets
+    // none.
+    function savedMode(name) {
+        const text = saved.loaded ? saved.text() : "";
+        for (const line of text.split("\n")) {
+            const m = line.match(/output = "((?:[^"\\]|\\.)*)", mode = "([^"]*)"/);
+            if (m && m[1].replace(/\\(.)/g, "$1") === name)
+                return m[2];
+        }
+        return "preferred";
+    }
+
     // A pending entry for a screen as it is now.
     function entryFor(m) {
         return {
             name: m.name,
             enabled: !m.disabled,
-            mode: m.width + "x" + m.height + "@" + Number(m.refreshRate).toFixed(2),
+            mode: savedMode(m.name),
             scale: Number(m.scale),
             transform: m.transform % 4,
             position: "auto",
@@ -112,6 +127,8 @@ Panel {
     FileView {
         id: saved
         path: panel.file
+        // Read before the screens are listed, which looks up their saved modes.
+        blockLoading: true
         watchChanges: true
         onFileChanged: reload()
     }
@@ -177,10 +194,11 @@ Panel {
                 label: "Resolution"
                 visible: screenGroup.entry.enabled
                 ComboBox {
-                    implicitWidth: 240
-                    model: screenGroup.modes
-                    currentIndex: Math.max(0, screenGroup.modes.indexOf(screenGroup.entry.mode))
-                    onActivated: i => panel.change(screenGroup.index, "mode", screenGroup.modes[i])
+                    readonly property var choices: ["preferred", ...screenGroup.modes]
+                    implicitWidth: 280
+                    model: choices.map(c => c === "preferred" ? "Automatic (best fit)" : c)
+                    currentIndex: Math.max(0, choices.indexOf(screenGroup.entry.mode))
+                    onActivated: i => panel.change(screenGroup.index, "mode", choices[i])
                 }
             }
 

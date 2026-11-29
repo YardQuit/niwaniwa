@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Bluetooth pairing agent
+Comment=Asks before a Bluetooth device pairs or connects
+Exec=niwaniwa-bluetooth-agent
+NoDisplay=true

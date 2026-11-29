@@ -1,12 +1,14 @@
 // The top bar: workspaces and the active workspace's layout on the left, the
-// window title in the middle, and installed applets, tray, volume, battery
-// and clock on the right.
+// window title in the middle, and installed applets, tray, network,
+// Bluetooth, volume, battery and clock on the right.
 
 import QtCore
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Bluetooth
 import Quickshell.Hyprland
+import Quickshell.Networking
 import Quickshell.Services.Pipewire
 import Quickshell.Services.SystemTray
 import Quickshell.Services.UPower
@@ -123,6 +125,38 @@ PanelWindow {
                             trayIcon.modelData.activate();
                     }
                 }
+            }
+        }
+
+        // The connected network: the Wi-Fi network's name, "Wired", or
+        // "Offline". A click opens the Network panel of Settings.
+        Label {
+            readonly property var devices: Networking.devices.values.filter(d => d.connected)
+            readonly property var wifi: devices.find(d => d.type === DeviceType.Wifi)
+            readonly property var wifiNetwork: wifi ? wifi.networks.values.find(n => n.connected) : undefined
+            text: wifiNetwork ? wifiNetwork.name
+                : devices.some(d => d.type === DeviceType.Wired) ? "Wired"
+                : "Offline"
+            color: devices.length > 0 ? Theme.foreground : Theme.muted
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked: Quickshell.execDetached(["niwaniwa-control-center", "network"])
+            }
+        }
+
+        // "BT" with the number of devices connected, or "BT off". A click
+        // opens the Bluetooth panel of Settings.
+        Label {
+            readonly property var adapter: Bluetooth.defaultAdapter
+            readonly property int connected: adapter ? adapter.devices.values.filter(d => d.connected).length : 0
+            visible: adapter !== null
+            text: !adapter?.enabled ? "BT off" : connected > 0 ? "BT " + connected : "BT"
+            color: connected > 0 ? Theme.foreground : Theme.muted
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked: Quickshell.execDetached(["niwaniwa-control-center", "bluetooth"])
             }
         }
 

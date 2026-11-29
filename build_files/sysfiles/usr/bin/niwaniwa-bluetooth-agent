@@ -1,0 +1,213 @@
+#!/usr/bin/python3
+"""niwaniwa-bluetooth-agent - answers Bluetooth pairing requests for the session.
+
+BlueZ asks a pairing agent whenever pairing needs a person: to confirm that
+both sides show the same number, to type a PIN, or to allow a device to
+connect. This agent registers itself as the default agent on the system bus
+and shows each question in a small window (bluetooth-prompt.qml in the
+niwaniwa QuickShell configuration), one at a time.
+
+It is started with the session through /etc/xdg/autostart. A copy of
+bluetooth-prompt.qml in ~/.config/quickshell/niwaniwa/ is used instead of the
+image's, as for the bar. When bluetoothd restarts, the agent registers again.
+"""
+
+import os
+import signal
+import sys
+import tempfile
+
+import dbus
+import dbus.mainloop.glib
+import dbus.service
+from gi.repository import GLib
+
+AGENT_PATH = "/org/niwaniwa/BluetoothAgent"
+AGENT_INTERFACE = "org.bluez.Agent1"
+CAPABILITY = "KeyboardDisplay"
+
+
+class Rejected(dbus.DBusException):
+    """The person said no, or closed the window."""
+
+    _dbus_error_name = "org.bluez.Error.Rejected"
+
+
+def prompt_file():
+    """Return the prompt window's QML file: the account's own copy, else the image's."""
+    config = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    own = os.path.join(config, "quickshell/niwaniwa/bluetooth-prompt.qml")
+    return own if os.path.isfile(own) else "/etc/xdg/quickshell/niwaniwa/bluetooth-prompt.qml"
+
+
+class Prompt:
+    """One question shown in its own QuickShell window.
+
+    kind is what the window asks (see bluetooth-prompt.qml), device the name
+    shown, code a number to show. When the window closes, on_done is called
+    with True and the typed answer if the person agreed, else False and "".
+    """
+
+    def __init__(self, kind, device, code, on_done):
+        self.on_done = on_done
+        runtime = os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()
+        fd, self.answer = tempfile.mkstemp(prefix="niwaniwa-bluetooth-", dir=runtime)
+        os.close(fd)
+        env = dict(os.environ, NIWANIWA_BT_KIND=kind, NIWANIWA_BT_DEVICE=device,
+                   NIWANIWA_BT_CODE=code, NIWANIWA_BT_ANSWER=self.answer)
+        try:
+            self.pid, _, _, _ = GLib.spawn_async(
+                ["qs", "--path", prompt_file()],
+                envp=[f"{k}={v}" for k, v in env.items()],
+                flags=GLib.SpawnFlags.SEARCH_PATH | GLib.SpawnFlags.DO_NOT_REAP_CHILD)
+        except GLib.Error as e:
+            print(f"niwaniwa-bluetooth-agent: cannot show the prompt: {e.message}", file=sys.stderr)
+            self.pid = None
+            GLib.idle_add(self._finish, False)
+            return
+        GLib.child_watch_add(GLib.PRIORITY_DEFAULT, self.pid, self._exited)
+
+    def _exited(self, pid, status):
+        GLib.spawn_close_pid(pid)
+        self.pid = None
+        self._finish(os.waitstatus_to_exitcode(status) == 0)
+
+    def _finish(self, agreed):
+        try:
+            with open(self.answer, encoding="utf-8") as f:
+                text = f.read().strip()
+            os.unlink(self.answer)
+        except OSError:
+            text = ""
+        done, self.on_done = self.on_done, None
+        if done:
+            done(agreed, text if agreed else "")
+        return GLib.SOURCE_REMOVE
+
+    def close(self):
+        """Close the window; on_done is then called as if the person said no."""
+        if self.pid is not None:
+            os.kill(self.pid, signal.SIGTERM)
+
+
+class Agent(dbus.service.Object):
+    """The org.bluez.Agent1 object BlueZ calls; one prompt open at a time."""
+
+    def __init__(self, bus):
+        super().__init__(bus, AGENT_PATH)
+        self.bus = bus
+        self.prompt = None
+
+    def device_name(self, path):
+        """Return the name a person knows the device at a BlueZ object path by."""
+        try:
+            props = dbus.Interface(self.bus.get_object("org.bluez", path), "org.freedesktop.DBus.Properties")
+            return str(props.Get("org.bluez.Device1", "Alias"))
+        except dbus.DBusException:
+            return str(path).rsplit("/", 1)[-1].removeprefix("dev_").replace("_", ":")
+
+    def ask(self, kind, device, code, on_done):
+        """Show a question about a device, closing any question still open."""
+        if self.prompt:
+            self.prompt.close()
+        prompt = None
+
+        def finished(agreed, text):
+            if self.prompt is prompt:
+                self.prompt = None
+            on_done(agreed, text)
+
+        prompt = Prompt(kind, self.device_name(device), code, finished)
+        self.prompt = prompt
+
+    def ask_yes_no(self, kind, device, code, reply, error):
+        """Ask a yes-or-no question and answer BlueZ with it."""
+        self.ask(kind, device, code, lambda agreed, _: reply() if agreed else error(Rejected("Refused")))
+
+    @dbus.service.method(AGENT_INTERFACE, in_signature="", out_signature="")
+    def Release(self):
+        if self.prompt:
+            self.prompt.close()
+
+    @dbus.service.method(AGENT_INTERFACE, in_signature="", out_signature="")
+    def Cancel(self):
+        if self.prompt:
+            self.prompt.close()
+
+    @dbus.service.method(AGENT_INTERFACE, in_signature="o", out_signature="s", async_callbacks=("reply", "error"))
+    def RequestPinCode(self, device, reply, error):
+        def done(agreed, text):
+            if agreed and 1 <= len(text) <= 16:
+                reply(text)
+            else:
+                error(Rejected("No PIN given"))
+        self.ask("pin", device, "", done)
+
+    @dbus.service.method(AGENT_INTERFACE, in_signature="o", out_signature="u", async_callbacks=("reply", "error"))
+    def RequestPasskey(self, device, reply, error):
+        def done(agreed, text):
+            if agreed and text.isdigit() and int(text) <= 999999:
+                reply(dbus.UInt32(int(text)))
+            else:
+                error(Rejected("No passkey given"))
+        self.ask("passkey", device, "", done)
+
+    @dbus.service.method(AGENT_INTERFACE, in_signature="os", out_signature="")
+    def DisplayPinCode(self, device, pincode):
+        self.ask("display", device, str(pincode), lambda agreed, _: None)
+
+    @dbus.service.method(AGENT_INTERFACE, in_signature="ouq", out_signature="")
+    def DisplayPasskey(self, device, passkey, entered):
+        # BlueZ calls this again for every key typed on the device; the window
+        # opened by the first call stays.
+        if entered == 0 or not self.prompt:
+            self.ask("display", device, f"{int(passkey):06d}", lambda agreed, _: None)
+
+    @dbus.service.method(AGENT_INTERFACE, in_signature="ou", out_signature="", async_callbacks=("reply", "error"))
+    def RequestConfirmation(self, device, passkey, reply, error):
+        self.ask_yes_no("confirm", device, f"{int(passkey):06d}", reply, error)
+
+    @dbus.service.method(AGENT_INTERFACE, in_signature="o", out_signature="", async_callbacks=("reply", "error"))
+    def RequestAuthorization(self, device, reply, error):
+        self.ask_yes_no("authorize", device, "", reply, error)
+
+    @dbus.service.method(AGENT_INTERFACE, in_signature="os", out_signature="", async_callbacks=("reply", "error"))
+    def AuthorizeService(self, device, uuid, reply, error):
+        self.ask_yes_no("service", device, "", reply, error)
+
+
+def main():
+    """Register the agent, again whenever bluetoothd starts, until stopped."""
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    bus = dbus.SystemBus()
+    Agent(bus)
+    loop = GLib.MainLoop()
+
+    def manager():
+        return dbus.Interface(bus.get_object("org.bluez", "/org/bluez"), "org.bluez.AgentManager1")
+
+    def register(owner):
+        if not owner:
+            return
+        try:
+            manager().RegisterAgent(AGENT_PATH, CAPABILITY)
+            manager().RequestDefaultAgent(AGENT_PATH)
+        except dbus.DBusException as e:
+            print(f"niwaniwa-bluetooth-agent: cannot register: {e.get_dbus_message()}", file=sys.stderr)
+
+    def stop():
+        try:
+            manager().UnregisterAgent(AGENT_PATH)
+        except dbus.DBusException:
+            pass
+        loop.quit()
+        return GLib.SOURCE_REMOVE
+
+    bus.watch_name_owner("org.bluez", register)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, stop)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, stop)
+    loop.run()
+
+
+if __name__ == "__main__":
+    main()

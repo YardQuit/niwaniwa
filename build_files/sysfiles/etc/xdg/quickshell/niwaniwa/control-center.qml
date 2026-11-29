@@ -25,6 +25,8 @@ ShellRoot {
         { id: "displays", name: "Displays", icon: "preferences-desktop-display", source: "controlcenter/DisplaysPanel.qml" },
         { id: "sound", name: "Sound", icon: "audio-volume-high", source: "controlcenter/SoundPanel.qml" },
         { id: "power", name: "Power", icon: "battery", source: "controlcenter/PowerPanel.qml" },
+        { id: "network", name: "Network", icon: "network-wireless", source: "controlcenter/NetworkPanel.qml" },
+        { id: "bluetooth", name: "Bluetooth", icon: "bluetooth", source: "controlcenter/BluetoothPanel.qml" },
     ]
     property int current: Math.max(0, panels.findIndex(p => p.id === Quickshell.env("NIWANIWA_SETTINGS_PANEL")))
 
@@ -37,26 +39,7 @@ ShellRoot {
         color: Theme.background
         onVisibleChanged: if (!visible) Qt.quit()
 
-        Control {
-            anchors.fill: parent
-            font { family: Theme.font; pixelSize: Theme.fontSize }
-            palette {
-                window: Theme.background
-                windowText: Theme.foreground
-                base: Theme.surface
-                alternateBase: Theme.background
-                text: Theme.foreground
-                button: Theme.surface
-                buttonText: Theme.foreground
-                highlight: Theme.accent
-                highlightedText: Theme.background
-                placeholderText: Theme.muted
-                mid: Theme.muted
-                dark: Theme.accent
-                light: Theme.surface
-                midlight: Theme.surface
-            }
-
+        ThemedRoot {
             contentItem: RowLayout {
                 spacing: 0
 

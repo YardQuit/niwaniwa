@@ -43,9 +43,14 @@ RowLayout {
             id: applet
             required property url fileUrl
 
+            // When the folder does not exist, FolderListModel lists the
+            // current directory instead (/ for the bar); nothing outside the
+            // folder is loaded.
+            readonly property bool inFolder: String(fileUrl).startsWith(String(row.folder).replace(/\/$/, "") + "/")
+
             Layout.alignment: Qt.AlignVCenter
             visible: status === Loader.Ready
-            Component.onCompleted: setSource(fileUrl + "/BarWidget.qml", { theme: Theme, barWindow: row.barWindow })
+            Component.onCompleted: if (inFolder) setSource(fileUrl + "/BarWidget.qml", { theme: Theme, barWindow: row.barWindow })
             onStatusChanged: if (status === Loader.Error) console.warn("Bar applet not loaded: " + fileUrl)
         }
     }

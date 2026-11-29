@@ -122,8 +122,9 @@ user and session. The keyboard layout is the one set at installation. The
 session entry is `usr/share/wayland-sessions/niwaniwa.desktop`, and it runs
 `niwaniwa-session`, which starts Hyprland with `start-hyprland`. The session
 also starts the XDG autostart entries (`/etc/xdg/autostart`,
-`~/.config/autostart`) as systemd user services, so the network and Bluetooth
-tray icons and the VM clipboard agent run; entries meant only for other
+`~/.config/autostart`) as systemd user services, so the Bluetooth pairing
+agent (`niwaniwa-bluetooth-agent`, which asks in a small window before a
+device pairs) and the VM clipboard agent run; entries meant only for other
 desktops are skipped. The default boot target is `graphical.target`.
 
 **Bar.** The shell is a small QuickShell configuration in
@@ -520,7 +521,7 @@ rides the newest, so it can never be pruned away. Change
 | `scripts/set-image-name.sh` | Renames the image everywhere in this repository; `--check` reports placeholders the template left behind. |
 | `scripts/build.sh` | Builds the container locally. |
 | `scripts/build-disk.sh` | Builds an ISO or VM disk locally. |
-| `tests/` | Tests for the template's own scripts and README. Need no network, podman or root. |
+| `tests/` | Tests for the scripts, the README and the QuickShell windows. Need no network or root; `quickshell-load.test.sh` uses a built image and is skipped without one. |
 | `.github/workflows/build.yml` | Builds and publishes the container image, and prunes old versions. |
 | `.github/workflows/build-disk.yml` | Builds the installer ISO on demand. |
 | `.github/workflows/checks.yml` | ShellCheck, the rename tests, and a parse of every YAML and TOML file. |
