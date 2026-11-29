@@ -1,0 +1,115 @@
+#!/usr/bin/bash
+#
+# niwaniwa-idle - locks and turns the screens off, and suspends, after the
+# idle times set in Settings > Power, which differ on AC and on battery.
+#
+# Usage:
+#   niwaniwa-idle            run for the session (started by niwaniwa.lua)
+#   niwaniwa-idle reload     apply changed settings to the running one
+#
+# The times are the settings screen_off_ac, suspend_ac, screen_off_battery
+# and suspend_battery, in seconds; 0 means never. hypridle does the waiting:
+# this writes its configuration for the power source in use to
+# $XDG_RUNTIME_DIR/niwaniwa/hypridle.conf and starts it, and starts it again
+# when the computer is plugged in or unplugged, or on "reload".
+# niwaniwa-settings asks for the reload when one of these settings changes.
+set -euo pipefail
+
+dir="${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is not set}/niwaniwa"
+conf="${dir}/hypridle.conf"
+pidfile="${dir}/idle.pid"
+events="${dir}/idle.events"
+## NIWANIWA_POWER_SUPPLY_DIR replaces /sys/class/power_supply, for the tests.
+supplies="${NIWANIWA_POWER_SUPPLY_DIR:-/sys/class/power_supply}"
+
+if [ "${1:-}" = reload ]; then
+    pid="$(cat "${pidfile}" 2>/dev/null)" || exit 0
+    [ "$(cat "/proc/${pid}/comm" 2>/dev/null)" = niwaniwa-idle ] || exit 0
+    timeout 2 sh -c 'echo reload > "$1"' sh "${events}" || true
+    exit 0
+fi
+[ $# -eq 0 ] || { echo "Usage: niwaniwa-idle [reload]" >&2; exit 2; }
+
+# Prints "battery" when the computer has a mains supply and none is online,
+# else "ac" (a desktop has no mains supply listed and counts as on AC).
+power_source() {
+    local supply mains=0
+    for supply in "${supplies}"/*; do
+        [ "$(cat "${supply}/type" 2>/dev/null)" = Mains ] || continue
+        mains=1
+        [ "$(cat "${supply}/online" 2>/dev/null)" = 1 ] && { echo ac; return; }
+    done
+    [ "${mains}" = 1 ] && echo battery || echo ac
+}
+
+seconds() {  # $1: setting; prints its whole seconds, 0 when unset or not a number
+    local value
+    value="$(niwaniwa-settings get "$1")"
+    [[ ${value} =~ ^[0-9]+$ ]] && echo "$((10#${value}))" || echo 0
+}
+
+write_config() {  # $1: ac or battery
+    local screen suspend
+    screen="$(seconds "screen_off_$1")"
+    suspend="$(seconds "suspend_$1")"
+    mkdir -p "${dir}"
+    {
+        echo "# Written by niwaniwa-idle for the power source \"$1\"; replaced when it changes."
+        echo 'general {'
+        echo '    lock_cmd = pidof hyprlock || hyprlock'
+        echo '    before_sleep_cmd = loginctl lock-session'
+        echo "    after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'"
+        echo '}'
+        if [ "${screen}" -gt 0 ]; then
+            echo 'listener {'
+            echo "    timeout = ${screen}"
+            echo "    on-timeout = loginctl lock-session; hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'"
+            echo "    on-resume = hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'"
+            echo '}'
+        fi
+        if [ "${suspend}" -gt 0 ]; then
+            echo 'listener {'
+            echo "    timeout = ${suspend}"
+            echo '    on-timeout = systemctl suspend'
+            echo '}'
+        fi
+    } > "${conf}.new"
+    mv "${conf}.new" "${conf}"
+}
+
+idle_pid=""
+start() {
+    write_config "$1"
+    hypridle --config "${conf}" &
+    idle_pid=$!
+}
+stop() {
+    [ -n "${idle_pid}" ] || return 0
+    kill "${idle_pid}" 2>/dev/null || true
+    wait "${idle_pid}" 2>/dev/null || true
+    idle_pid=""
+}
+
+## One pipe carries both the udev events on power_supply (plugging in and
+## unplugging) and the "reload" lines. It is held open for reading and
+## writing, so it never reaches its end while udevadm or a reload pauses.
+mkdir -p "${dir}"
+rm -f "${events}"
+mkfifo -m 0600 "${events}"
+exec {pipe}<> "${events}"
+udevadm monitor --udev --subsystem-match=power_supply >&"${pipe}" &
+monitor_pid=$!
+echo $$ > "${pidfile}"
+trap 'stop; kill "${monitor_pid}" 2>/dev/null; rm -f "${pidfile}" "${events}"' EXIT
+trap 'exit 0' TERM INT HUP
+
+source_now="$(power_source)"
+start "${source_now}"
+while read -r line <&"${pipe}"; do
+    new="$(power_source)"
+    if [ "${line}" = reload ] || [ "${new}" != "${source_now}" ]; then
+        source_now="${new}"
+        stop
+        start "${source_now}"
+    fi
+done

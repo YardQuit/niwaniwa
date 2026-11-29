@@ -11,7 +11,7 @@
 # The defaults are in /usr/share/niwaniwa/settings; "set" writes the account's
 # own ~/.config/niwaniwa/settings, where a key wins over the default. Both are
 # "key=value" lines. The bar notices a change at once; the theme is applied
-# by niwaniwa-theme.
+# by niwaniwa-theme, and the idle times by niwaniwa-idle, which is told here.
 set -euo pipefail
 
 ## NIWANIWA_DATA_DIR replaces /usr/share/niwaniwa, for the tests.
@@ -43,6 +43,9 @@ case "${1:-}" in
         mv "${USER_FILE}.new" "${USER_FILE}"
         ## The shell watches the file too, but may have started before it existed.
         qs -c niwaniwa ipc call settings reload >/dev/null 2>&1 || true
+        case "$2" in
+            screen_off_*|suspend_*) niwaniwa-idle reload 2>/dev/null || true ;;
+        esac
         ;;
     *)
         echo "Usage: niwaniwa-settings [get <key> | set <key> <value>]" >&2

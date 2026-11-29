@@ -117,8 +117,9 @@ bindings, so nothing can be started from it before a login. greetd checks the
 password with PAM; the screen runs as the unprivileged `greetd` account and
 only passes on what is typed. It lists every session in
 `/usr/share/wayland-sessions` and starts Niwaniwa unless you pick another
-(`F2` picks the next user, `F3` the next session), and it remembers the last
-user and session. The keyboard layout is the one set at installation. The
+(`F2` picks the next user, `F3` the next session). *Another user* (or `F4`)
+lets you type a user name instead, for an account not in the list. It
+remembers the last user and session. The keyboard layout is the one set at installation. The
 session entry is `usr/share/wayland-sessions/niwaniwa.desktop`, and it runs
 `niwaniwa-session`, which starts Hyprland with `start-hyprland`. The session
 also starts the XDG autostart entries (`/etc/xdg/autostart`,
@@ -171,7 +172,9 @@ QuickShell like the bar and in the same colours. Its panels:
 | Appearance | The theme, and the wallpaper among the theme's backgrounds and your pictures in `~/Pictures/Wallpapers`. |
 | Displays | Each screen's resolution, scale, rotation and place, and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. |
 | Sound | Output and input devices, their volume and mute, and each playing application's volume. |
-| Power | The battery and the power mode (performance, balanced, power saver). |
+| Power | The battery, the power mode (performance, balanced, power saver), and when the screen locks and turns off and when the computer suspends, separately on AC and on battery. |
+| Network | Wi-Fi on or off, its networks (connect, password, forget) and the wired connections. VPN, enterprise Wi-Fi and fixed addresses open `nm-connection-editor`. |
+| Bluetooth | The adapter on or off and visible, pairing, connecting and forgetting devices. Pairing questions come from `niwaniwa-bluetooth-agent`. |
 
 It changes things through the same commands and files you would use by hand,
 so it keeps no state of its own. The app is `control-center.qml` and the
@@ -187,6 +190,14 @@ changes one. The bar follows a change at once.
 | --- | --- | --- |
 | `theme` | `ao` | The theme. |
 | `wallpaper` | (empty) | An image to use as the wallpaper; empty means the theme's own. Switching theme empties it. |
+| `screen_off_ac` | `600` | Seconds idle on AC before the screen locks and turns off; `0` is never. |
+| `suspend_ac` | `0` | Seconds idle on AC before the computer suspends; `0` is never. |
+| `screen_off_battery` | `180` | As `screen_off_ac`, on battery. |
+| `suspend_battery` | `300` | As `suspend_ac`, on battery. |
+
+The idle times are carried out by `niwaniwa-idle`, started with the
+session, which runs hypridle with the times for the power source in use
+and switches when the computer is plugged in or unplugged.
 
 A theme is a folder in Omarchy's theme format: `colors.toml` for the
 palette and whether it is dark or light, `hyprland.lua` for the window
@@ -512,6 +523,8 @@ rides the newest, so it can never be pruned away. Change
 | `build_files/sysfiles/etc/xdg/quickshell/niwaniwa/` | The QuickShell bar, theme and settings (`*.qml`), and the login screen (`greeter.qml`). |
 | `build_files/sysfiles/usr/share/niwaniwa/greeter/hyprland.lua` | The Hyprland that shows the login screen. |
 | `build_files/sysfiles/usr/bin/niwaniwa-control-center` | Opens the Settings app (`control-center.qml`). |
+| `build_files/sysfiles/usr/bin/niwaniwa-idle` | Locks, turns the screen off and suspends after the idle times, on AC or battery (runs hypridle). |
+| `build_files/sysfiles/usr/bin/niwaniwa-bluetooth-agent` | Answers Bluetooth pairing requests, asking in `bluetooth-prompt.qml`. |
 | `build_files/sysfiles/usr/share/niwaniwa/settings` | The default settings. |
 | `build_files/sysfiles/usr/lib/tmpfiles.d/10-image-var-dirs.conf` | Recreates the `/var` directories the installed packages expect, on every boot. |
 | `build_files/sysfiles/usr/lib/bootc/kargs.d/00-graphical-boot.toml` | Kernel arguments (`rhgb quiet`) so plymouth draws a boot splash. |

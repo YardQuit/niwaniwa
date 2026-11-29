@@ -12,3 +12,11 @@ theme=ao
 # The wallpaper: an image file. Empty means the theme's own first background.
 # Switching theme empties it again.
 wallpaper=
+
+# Idle times on AC and on battery, in seconds; 0 means never. After
+# screen_off_* the screen locks and turns off; after suspend_* the computer
+# suspends. niwaniwa-idle carries them out.
+screen_off_ac=600
+suspend_ac=0
+screen_off_battery=180
+suspend_battery=300

@@ -1,5 +1,7 @@
-// Power: the battery, when there is one, and the power profile (saving,
-// balanced, performance), which tuned-ppd carries out.
+// Power: the battery, when there is one, the power profile (saving,
+// balanced, performance), which tuned-ppd carries out, and when the screen
+// turns off and the computer suspends, on AC and on battery, which
+// niwaniwa-idle carries out.
 
 import QtQuick
 import QtQuick.Layouts
@@ -14,6 +16,43 @@ Panel {
 
     readonly property var battery: UPower.displayDevice
     readonly property bool hasBattery: battery !== null && battery.isLaptopBattery
+
+    // An idle time chosen from a list or typed in minutes. Saved as the
+    // setting "key" in seconds, 0 meaning never.
+    component IdleChoice: RowLayout {
+        id: choice
+        required property string key
+        readonly property int seconds: parseInt(Settings.values[key] ?? "0") || 0
+        readonly property var presets: [60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 0]
+        property bool custom: !presets.includes(seconds)
+
+        function save(value) {
+            Quickshell.execDetached(["niwaniwa-settings", "set", key, String(value)]);
+        }
+
+        spacing: 8
+
+        ComboBox {
+            implicitWidth: 170
+            model: [...choice.presets.map(s => s === 0 ? "Never" : (s / 60) + " min"), "Custom"]
+            currentIndex: choice.custom ? choice.presets.length : choice.presets.indexOf(choice.seconds)
+            onActivated: i => {
+                choice.custom = i === choice.presets.length;
+                if (!choice.custom)
+                    choice.save(choice.presets[i]);
+            }
+        }
+        SpinBox {
+            visible: choice.custom
+            from: 1
+            to: 1440
+            editable: true
+            value: Math.max(1, Math.round(choice.seconds / 60))
+            textFromValue: v => v + " min"
+            valueFromText: t => parseInt(t) || 1
+            onValueModified: choice.save(value * 60)
+        }
+    }
 
     function duration(seconds) {
         if (!seconds || seconds <= 0)
@@ -63,4 +102,30 @@ Panel {
             }
         }
     }
+
+    Repeater {
+        model: [
+            { title: "On AC", source: "ac" },
+            { title: "On battery", source: "battery" },
+        ]
+
+        Group {
+            id: idle
+            required property var modelData
+            visible: modelData.source === "ac" || panel.hasBattery
+            title: panel.hasBattery ? modelData.title : "When idle"
+            description: "The screen locks when it turns off."
+
+            Option {
+                label: "Turn the screen off after"
+                IdleChoice { key: "screen_off_" + idle.modelData.source }
+            }
+            Option {
+                label: "Suspend after"
+                IdleChoice { key: "suspend_" + idle.modelData.source }
+            }
+        }
+    }
+
+    Item { Layout.preferredHeight: 12 }
 }

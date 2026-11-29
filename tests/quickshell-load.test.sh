@@ -2,7 +2,7 @@
 #
 # Loads the niwaniwa QuickShell configuration's windows inside a built image,
 # on Qt's offscreen platform, and fails on QML errors: every Settings panel,
-# the Bluetooth pairing prompt, and the bar.
+# the Bluetooth pairing prompt, the bar and the login screen.
 #
 # Usage:
 #   ./tests/quickshell-load.test.sh [image]
@@ -10,8 +10,9 @@
 # The image defaults to localhost/niwaniwa:latest. Without podman or that
 # image the test is skipped, so it passes in CI, where no image is built
 # before the checks run. The configuration is mounted read-only from this
-# checkout; the bar is checked from a copy in a temporary directory, as a
-# FloatingWindow, because a PanelWindow needs a real compositor. D-Bus,
+# checkout; the bar and the login screen are checked from a copy in a
+# temporary directory, as a FloatingWindow, because a PanelWindow needs a
+# real compositor. D-Bus,
 # PipeWire and Hyprland are absent in the container, so the services show
 # nothing, but every binding and file is still loaded.
 #
@@ -52,7 +53,7 @@ qml_output() {
 qml_errors() {
     qml_output "$@" |
         grep -E 'ERROR|Could not open|TypeError|ReferenceError|is not a type|unavailable|Cannot assign|not loaded' |
-        grep -vE 'Could not find an available backend|pipewire'
+        grep -vE 'Could not find an available backend|pipewire|greetd'
 }
 
 check_clean() {  # $1: description, then qml_errors' arguments
@@ -105,6 +106,11 @@ if grep -q 'demo applet: [0-9]' <<< "${log}"; then
 else
     fail "an applet in the account's folder is loaded and given the theme"
 fi
+
+echo "login screen"
+sed -i 's/^        PanelWindow {/        FloatingWindow {/; /anchors { top: true; bottom: true/d; /exclusionMode:/d; /WlrLayershell/d' \
+    "${WORK}/bar/greeter.qml"
+check_clean "the login screen loads" "${WORK}/bar" greeter.qml
 
 echo
 echo "${PASS} passed, ${FAIL} failed"

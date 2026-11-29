@@ -9,7 +9,9 @@
 // The colours are the image's default theme, through Theme.qml. The last user
 // and session chosen are kept in /var/cache/niwaniwa-greeter/last.
 //
-// Keys: Enter logs in, F2 picks the next user, F3 the next session.
+// Keys: Enter logs in, F2 picks the next user, F3 the next session, F4
+// switches between the list of users and typing a user name (for an account
+// not in the list, or when there is none).
 
 import QtQuick
 import QtQuick.Layouts
@@ -31,6 +33,10 @@ ShellRoot {
     property int sessionIndex: 0
     property string lastUser: ""
     property string lastSession: "Niwaniwa"
+    property bool usersLoaded: false
+    // True while the user name is typed instead of picked from the list.
+    property bool otherUser: false
+    property string otherName: ""
 
     property string message: ""
     property bool messageIsError: false
@@ -42,11 +48,20 @@ ShellRoot {
 
     readonly property var user: users[userIndex] ?? ({ name: "", label: "" })
     readonly property var session: sessions[sessionIndex] ?? ({ name: "Niwaniwa", command: "niwaniwa-session" })
+    // The account to log in to: the one picked, or the name typed.
+    readonly property string loginName: otherUser ? otherName.trim() : user.name
 
+    // A remembered user not in the list (or an empty list) is typed in.
     function pickRemembered() {
         const u = users.findIndex(x => x.name === lastUser);
-        if (u >= 0)
+        if (u >= 0) {
             userIndex = u;
+            otherUser = false;
+        } else if (usersLoaded && (users.length === 0 || lastUser !== "")) {
+            otherUser = true;
+            otherName = lastUser;
+        }
+        focusWanted();
         const s = sessions.findIndex(x => x.name === lastSession);
         if (s >= 0)
             sessionIndex = s;
@@ -60,15 +75,38 @@ ShellRoot {
 
     function submit(text) {
         if (Greetd.state === GreetdState.Inactive) {
-            if (user.name === "")
+            if (loginName === "")
                 return;
             message = "";
             pendingPassword = text;
-            Greetd.createSession(user.name);
+            Greetd.createSession(loginName);
         } else if (awaitingAnswer) {
             awaitingAnswer = false;
             Greetd.respond(text);
         }
+    }
+
+    // Asks the primary screen to put the typing where it belongs now.
+    signal focusWanted
+
+    function toggleOtherUser() {
+        otherUser = !otherUser || users.length === 0;
+        focusWanted();
+    }
+
+    // F2 next user, F3 next session, F4 list or typed name.
+    function handleKey(event) {
+        if (event.key === Qt.Key_F2 && users.length > 0) {
+            otherUser = false;
+            userIndex = (userIndex + 1) % users.length;
+        } else if (event.key === Qt.Key_F3 && sessions.length > 0) {
+            sessionIndex = (sessionIndex + 1) % sessions.length;
+        } else if (event.key === Qt.Key_F4) {
+            toggleOtherUser();
+        } else {
+            return;
+        }
+        event.accepted = true;
     }
 
     Process {
@@ -85,6 +123,7 @@ ShellRoot {
                     found.push({ name: f[0], label: f[4].split(",")[0] || f[0] });
                 }
                 root.users = found;
+                root.usersLoaded = true;
                 root.pickRemembered();
             }
         }
@@ -123,7 +162,7 @@ ShellRoot {
     Process {
         id: remember
         command: ["sh", "-c", "printf '%s\\n%s\\n' \"$1\" \"$2\" > \"$3\"", "sh",
-            root.user.name, root.session.name, root.stateFile]
+            root.loginName, root.session.name, root.stateFile]
     }
 
     Connections {
@@ -198,52 +237,62 @@ ShellRoot {
                 }
 
                 Chooser {
+                    visible: !root.otherUser
                     label: root.user.label
                     count: root.users.length
                     onNext: root.userIndex = (root.userIndex + 1) % root.users.length
                 }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: 40
-                    radius: 8
-                    color: Theme.surface
-                    border.color: password.activeFocus ? Theme.accent : "transparent"
+                Field {
+                    id: userName
+                    visible: root.otherUser
+                    placeholder: "User name"
+                    text: root.otherName
+                    onTextEdited: root.otherName = text
+                    onAccepted: password.takeFocus()
+                    onTabPressed: password.takeFocus()
+                }
 
-                    TextInput {
-                        id: password
-                        anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
-                        verticalAlignment: TextInput.AlignVCenter
-                        focus: window.primary
-                        echoMode: root.answerVisible ? TextInput.Normal : TextInput.Password
-                        passwordCharacter: "•"
-                        color: Theme.foreground
-                        font { family: Theme.font; pixelSize: Theme.fontSize + 2 }
-                        enabled: Greetd.state === GreetdState.Inactive || root.awaitingAnswer
+                Text {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: root.users.length > 0
+                    text: root.otherUser ? "Choose from the list" : "Another user"
+                    color: otherArea.containsMouse ? Theme.accent : Theme.muted
+                    font { family: Theme.font; pixelSize: Theme.fontSize }
 
-                        onAccepted: {
-                            root.submit(text);
-                            text = "";
-                        }
-                        Keys.onPressed: event => {
-                            if (event.key === Qt.Key_F2 && root.users.length > 0) {
-                                root.userIndex = (root.userIndex + 1) % root.users.length;
-                                event.accepted = true;
-                            } else if (event.key === Qt.Key_F3 && root.sessions.length > 0) {
-                                root.sessionIndex = (root.sessionIndex + 1) % root.sessions.length;
-                                event.accepted = true;
-                            }
-                        }
-
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: password.text === ""
-                            text: root.awaitingAnswer ? "Answer" : "Password"
-                            color: Theme.muted
-                            font: password.font
-                        }
+                    MouseArea {
+                        id: otherArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: root.toggleOtherUser()
                     }
                 }
+
+                Field {
+                    id: password
+                    placeholder: root.awaitingAnswer ? "Answer" : "Password"
+                    secret: !root.answerVisible
+                    inputEnabled: Greetd.state === GreetdState.Inactive || root.awaitingAnswer
+                    onAccepted: {
+                        root.submit(text);
+                        text = "";
+                    }
+                    onTabPressed: if (root.otherUser) userName.takeFocus()
+                }
+
+                // The primary screen's typing goes to the user name while it
+                // is typed and is empty, else to the password.
+                Connections {
+                    target: root
+                    enabled: window.primary
+                    function onFocusWanted() {
+                        if (root.otherUser && root.otherName === "")
+                            userName.takeFocus();
+                        else
+                            password.takeFocus();
+                    }
+                }
+                Component.onCompleted: if (window.primary) root.focusWanted()
 
                 Text {
                     Layout.fillWidth: true
@@ -289,6 +338,53 @@ ShellRoot {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // A line to type in, with a grey hint while it is empty. F2, F3 and F4
+    // go to handleKey; Tab is passed on as tabPressed.
+    component Field: Rectangle {
+        id: field
+
+        property string placeholder
+        property bool secret: false
+        property alias text: input.text
+        property alias inputEnabled: input.enabled
+        signal accepted
+        signal textEdited
+        signal tabPressed
+
+        function takeFocus() {
+            input.forceActiveFocus();
+        }
+
+        Layout.fillWidth: true
+        implicitHeight: 40
+        radius: 8
+        color: Theme.surface
+        border.color: input.activeFocus ? Theme.accent : "transparent"
+
+        TextInput {
+            id: input
+            anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+            verticalAlignment: TextInput.AlignVCenter
+            echoMode: field.secret ? TextInput.Password : TextInput.Normal
+            passwordCharacter: "•"
+            color: Theme.foreground
+            font { family: Theme.font; pixelSize: Theme.fontSize + 2 }
+            onAccepted: field.accepted()
+            onTextEdited: field.textEdited()
+            Keys.onTabPressed: event => { field.tabPressed(); event.accepted = true; }
+            Keys.onBacktabPressed: event => { field.tabPressed(); event.accepted = true; }
+            Keys.onPressed: event => root.handleKey(event)
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: input.text === ""
+                text: field.placeholder
+                color: Theme.muted
+                font: input.font
             }
         }
     }
