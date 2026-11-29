@@ -9,6 +9,12 @@
 // The colours are the image's default theme, through Theme.qml. The last user
 // and session chosen are kept in /var/cache/niwaniwa-greeter/last.
 //
+// When Settings > Security lets the login screen take a fingerprint or a
+// security key (login= in /etc/niwaniwa/auth), Enter with no password typed
+// asks for those: the screen leaves a one-attempt mark for
+// niwaniwa-auth-quick in /run/niwaniwa-greeter, which PAM checks. With a
+// password typed they are not asked, so the password never waits on them.
+//
 // Keys: Enter logs in, F2 picks the next user, F3 the next session, F4
 // switches between the list of users and typing a user name (for an account
 // not in the list, or when there is none).
@@ -40,6 +46,11 @@ ShellRoot {
 
     property string message: ""
     property bool messageIsError: false
+    // The quick ways to log in Settings chose for this screen: "none", or
+    // fingerprint and key, comma-separated.
+    property string quickMethods: "none"
+    readonly property bool quick: quickMethods !== "none" && quickMethods !== ""
+
     // The password typed, held until greetd asks for it.
     property string pendingPassword: ""
     // True while greetd waits for an answer the person still has to type.
@@ -79,7 +90,10 @@ ShellRoot {
                 return;
             message = "";
             pendingPassword = text;
-            Greetd.createSession(loginName);
+            mark.command = text === "" && quick
+                ? ["sh", "-c", "printf '%s' \"$1\" > /run/niwaniwa-greeter/quick", "sh", loginName]
+                : ["rm", "-f", "/run/niwaniwa-greeter/quick"];
+            mark.running = true;
         } else if (awaitingAnswer) {
             awaitingAnswer = false;
             Greetd.respond(text);
@@ -147,6 +161,18 @@ ShellRoot {
                 root.pickRemembered();
             }
         }
+    }
+
+    // Leaves or removes the mark, then starts the login.
+    Process {
+        id: mark
+        onExited: Greetd.createSession(root.loginName)
+    }
+
+    FileView {
+        path: "/etc/niwaniwa/auth"
+        printErrors: false
+        onLoaded: root.quickMethods = (text().match(/^login=(.*)$/m) ?? [])[1] ?? "none"
     }
 
     FileView {
@@ -270,7 +296,11 @@ ShellRoot {
 
                 Field {
                     id: password
-                    placeholder: root.awaitingAnswer ? "Answer" : "Password"
+                    placeholder: root.awaitingAnswer ? "Answer"
+                        : !root.quick ? "Password"
+                        : root.quickMethods === "fingerprint" ? "Password, or Enter for fingerprint"
+                        : root.quickMethods === "key" ? "Password, or Enter for security key"
+                        : "Password, or Enter for fingerprint or key"
                     secret: !root.answerVisible
                     inputEnabled: Greetd.state === GreetdState.Inactive || root.awaitingAnswer
                     onAccepted: {

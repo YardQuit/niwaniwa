@@ -23,7 +23,9 @@ PanelWindow {
 
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(screen)
 
+    // Plain text: window titles and network names come from outside.
     component Label: Text {
+        textFormat: Text.PlainText
         color: Theme.foreground
         font.family: Theme.font
         font.pixelSize: Theme.fontSize

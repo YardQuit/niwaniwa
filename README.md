@@ -73,10 +73,17 @@ that you can delete:
   installed and `crond` enabled; anacron catches up jobs whose window was
   missed while the machine was off.
 - **`tuned` and `firewalld`** installed and enabled.
-- **Fingerprint login.** `fprintd` installed and started at boot, and
-  authselect's `with-fingerprint` feature on, so the login screen and `sudo`
-  accept an enrolled finger (`fprintd-enroll`). On a machine without a reader
-  nothing changes.
+- **Fingerprints and security keys, per service.** `fprintd` and `pam_u2f`
+  are installed; Settings > Security enrolls fingers, registers FIDO2/U2F
+  keys, and chooses for the login screen, `sudo` and the lock screen
+  whether either works besides the password. authselect's
+  `with-fingerprint` feature is off, so nothing asks for a finger until it
+  is chosen there. The choices are written by a root helper,
+  `/usr/libexec/niwaniwa-admin`, run through `pkexec` after an
+  administrator's password, into `/etc/pam.d/niwaniwa-auth-<service>`,
+  which each service's PAM file includes. Security keys are kept in
+  `/etc/niwaniwa/u2f_keys`, which only root can change. On the login screen
+  the quick ways are asked when Enter is pressed with no password typed.
 - **No sleep with the lid closed while docked.** A logind drop-in
   (`build_files/sysfiles/usr/lib/systemd/logind.conf.d/10-lid-docked.conf`)
   ignores the lid when the laptop is docked or on mains power, so you can keep
@@ -178,6 +185,8 @@ QuickShell like the bar and in the same colours. Its panels:
 | Keyboard | Layouts and the key to switch between them, Caps Lock and the compose key, key repeat; and the computer's layout (for the login screen) through `localectl`. |
 | Mouse & touchpad | Pointer speed and acceleration, left-handed, natural scrolling for mouse and touchpad, tap to click, touchpad off while typing. |
 | Users | Your name on the login screen and your picture (through AccountsService), and your password (`passwd` in a terminal). |
+| Security | Fingerprints per finger, security keys, and where each is used: the login screen, `sudo`, the lock screen. |
+| Firewall | firewalld's zone, and the services and ports let in. |
 | About | The computer's name, the system and its image, the hardware, and updates: a staged update and a check for a newer image. |
 
 It changes things through the same commands and files you would use by hand,
@@ -543,6 +552,9 @@ rides the newest, so it can never be pruned away. Change
 | `build_files/sysfiles/usr/bin/niwaniwa-control-center` | Opens the Settings app (`control-center.qml`). |
 | `build_files/sysfiles/usr/bin/niwaniwa-idle` | Locks, turns the screen off and suspends after the idle times, on AC or battery (runs hypridle). |
 | `build_files/sysfiles/usr/bin/niwaniwa-bluetooth-agent` | Answers Bluetooth pairing requests, asking in `bluetooth-prompt.qml`. |
+| `build_files/sysfiles/usr/libexec/niwaniwa-admin` | The root helper behind Settings > Security (run through `pkexec`, polkit action `org.niwaniwa.admin`). |
+| `build_files/sysfiles/usr/libexec/niwaniwa-auth-quick` | Tells the login screen's PAM whether to ask for a fingerprint or key. |
+| `build_files/sysfiles/etc/xdg/hypr/hyprlock.conf` | The lock screen. |
 | `build_files/sysfiles/usr/share/niwaniwa/settings` | The default settings. |
 | `build_files/sysfiles/usr/lib/tmpfiles.d/10-image-var-dirs.conf` | Recreates the `/var` directories the installed packages expect, on every boot. |
 | `build_files/sysfiles/usr/lib/bootc/kargs.d/00-graphical-boot.toml` | Kernel arguments (`rhgb quiet`) so plymouth draws a boot splash. |

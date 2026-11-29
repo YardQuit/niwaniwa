@@ -30,6 +30,8 @@ ShellRoot {
         { id: "keyboard", name: "Keyboard", icon: "preferences-desktop-keyboard", source: "controlcenter/KeyboardPanel.qml" },
         { id: "mouse", name: "Mouse & touchpad", icon: "preferences-desktop-mouse", source: "controlcenter/MousePanel.qml" },
         { id: "users", name: "Users", icon: "system-users", source: "controlcenter/UsersPanel.qml" },
+        { id: "security", name: "Security", icon: "security-high", source: "controlcenter/SecurityPanel.qml" },
+        { id: "firewall", name: "Firewall", icon: "firewall-config", source: "controlcenter/FirewallPanel.qml" },
         { id: "about", name: "About", icon: "help-about", source: "controlcenter/AboutPanel.qml" },
     ]
     property int current: Math.max(0, panels.findIndex(p => p.id === Quickshell.env("NIWANIWA_SETTINGS_PANEL")))

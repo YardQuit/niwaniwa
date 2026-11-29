@@ -1,0 +1,94 @@
+#!/usr/bin/bash
+#
+# Checks niwaniwa-admin, the root helper behind Settings > Security, and
+# niwaniwa-auth-quick, the login screen's gate.
+#
+# Usage:
+#   ./tests/niwaniwa-admin.test.sh
+#
+# Runs as the ordinary user: NIWANIWA_ADMIN_ROOT points every file at a
+# temporary directory, and PKEXEC_UID is the test's own account. Nothing in
+# the real /etc is read or written.
+#
+# set -e is deliberately absent: this reports rather than aborts.
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ADMIN="${ROOT}/build_files/sysfiles/usr/libexec/niwaniwa-admin"
+
+PASS=0
+FAIL=0
+ok()   { echo "  ok    $1"; PASS=$((PASS + 1)); }
+fail() { echo "  FAIL  $1"; FAIL=$((FAIL + 1)); }
+check() {  # $1: description, $2: expected, $3: actual
+    if [ "$2" = "$3" ]; then ok "$1"; else fail "$1 (expected '$2', got '$3')"; fi
+}
+refused() {  # $1: description, then the arguments
+    local name="$1"
+    shift
+    if "${ADMIN}" "$@" 2>/dev/null; then fail "${name}"; else ok "${name}"; fi
+}
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "${WORK}"' EXIT
+export NIWANIWA_ADMIN_ROOT="${WORK}" PKEXEC_UID="$(id -u)"
+ME="$(id -un)"
+K1="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1,BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB1,es256,+presence"
+K2="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA2,BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB2,es256,+presence"
+K3="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA3,BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB3,eddsa,+presence"
+
+echo "auth"
+"${ADMIN}" auth sudo fingerprint
+check "the choice is kept" "login=none sudo=fingerprint lock=none" "$(paste -sd ' ' "${WORK}/etc/niwaniwa/auth")"
+check "sudo gets pam_fprintd" "1" "$(grep -c '^auth .*sufficient .*pam_fprintd.so' "${WORK}/etc/pam.d/niwaniwa-auth-sudo")"
+check "sudo has no gate" "0" "$(grep -c pam_exec "${WORK}/etc/pam.d/niwaniwa-auth-sudo")"
+
+"${ADMIN}" auth login key,fingerprint
+login="${WORK}/etc/pam.d/niwaniwa-auth-login"
+check "the order is normalised" "login=fingerprint,key" "$(grep '^login=' "${WORK}/etc/niwaniwa/auth")"
+check "other services keep their choice" "sudo=fingerprint" "$(grep '^sudo=' "${WORK}/etc/niwaniwa/auth")"
+check "the login gate jumps over exactly the modules after it" \
+    "2 2" "$(sed -n 's/.*default=\([0-9]*\)].*/\1/p' "${login}") $(grep -c 'sufficient' "${login}")"
+check "the gate comes first" "pam_exec.so" "$(grep '^auth' "${login}" | head -n 1 | grep -o 'pam_exec.so')"
+check "keys use the fixed origin and the root-owned file" "1" \
+    "$(grep -c 'pam_u2f.so authfile=/etc/niwaniwa/u2f_keys origin=pam://niwaniwa appid=pam://niwaniwa' "${login}")"
+
+"${ADMIN}" auth login none
+check "none leaves no auth line" "0" "$(grep -c '^auth' "${login}")"
+
+"${ADMIN}" auth lock fingerprint,key
+check "the lock screen reads fingerprints itself" "0" "$(grep -c pam_fprintd "${WORK}/etc/pam.d/niwaniwa-auth-lock")"
+check "but keys go through PAM" "1" "$(grep -c pam_u2f "${WORK}/etc/pam.d/niwaniwa-auth-lock")"
+check "hyprlock's fingerprint is switched on" "1" "$(grep -c 'enabled = true' "${WORK}/etc/niwaniwa/hyprlock-auth.conf")"
+"${ADMIN}" auth lock key
+check "and off" "1" "$(grep -c 'enabled = false' "${WORK}/etc/niwaniwa/hyprlock-auth.conf")"
+
+refused "an unknown service is refused" auth sshd fingerprint
+refused "an unknown method is refused" auth sudo password
+refused "a method list with junk is refused" auth sudo 'fingerprint;rm'
+refused "missing arguments are refused" auth sudo
+
+echo "keys"
+"${ADMIN}" key-add "${K1}"
+"${ADMIN}" key-add "${K2}"
+check "two keys on one line for the account" "${ME}:${K1}:${K2}" "$(cat "${WORK}/etc/niwaniwa/u2f_keys")"
+printf 'other:%s\n%s\n' "${K3}" "$(cat "${WORK}/etc/niwaniwa/u2f_keys")" > "${WORK}/etc/niwaniwa/u2f_keys"
+refused "the same key twice is refused" key-add "${K1}"
+refused "a credential that is not one is refused" key-add "x,y,es256,+presence"
+refused "a credential with a colon is refused" key-add "${K1}:${K3}"
+"${ADMIN}" key-remove 1
+check "removing the first keeps the second" "${ME}:${K2}" "$(grep "^${ME}:" "${WORK}/etc/niwaniwa/u2f_keys")"
+check "another account's keys are untouched" "other:${K3}" "$(grep '^other:' "${WORK}/etc/niwaniwa/u2f_keys")"
+refused "a number past the end is refused" key-remove 5
+refused "a number that is not one is refused" key-remove '1d'
+"${ADMIN}" key-remove 1
+check "removing the last removes the account's line" "0" "$(grep -c "^${ME}:" "${WORK}/etc/niwaniwa/u2f_keys")"
+PKEXEC_UID=abc refused "a caller that is not a number is refused" key-add "${K3}"
+NIWANIWA_ADMIN_ROOT= refused "without pkexec or a test root it refuses" auth sudo none
+
+echo "files"
+check "files are readable by all, written by their owner" "644" "$(stat -c %a "${WORK}/etc/niwaniwa/u2f_keys")"
+
+echo
+echo "${PASS} passed, ${FAIL} failed"
+[ "${FAIL}" -eq 0 ]

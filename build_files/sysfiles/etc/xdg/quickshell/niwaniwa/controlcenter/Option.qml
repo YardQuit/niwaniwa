@@ -29,12 +29,15 @@ Item {
             Label {
                 Layout.fillWidth: true
                 text: option.label
+                // Names of networks and devices come from outside.
+                textFormat: Text.PlainText
                 elide: Text.ElideRight
             }
             Label {
                 Layout.fillWidth: true
                 visible: option.description !== ""
                 text: option.description
+                textFormat: Text.PlainText
                 color: Theme.muted
                 font.pixelSize: Theme.fontSize - 1
                 wrapMode: Text.Wrap

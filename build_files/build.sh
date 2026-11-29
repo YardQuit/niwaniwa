@@ -748,10 +748,9 @@ systemctl enable bootc-fetch-apply-updates.timer
 ## firing alongside the daily one. Persistent=true catches up after the machine
 ## has been off over the scheduled time rather than skipping that day.
 
-## Fingerprint login, following Framework's Fedora guide
+## Fingerprint readers, following Framework's Fedora guide
 ## (framework.kustomer.help/fedora-fingerprint-troubleshooting-SyfIAyCM3).
-## Harmless on a machine with no reader: pam_fprintd finds no device and PAM
-## moves straight on to the password.
+## Harmless on a machine with no reader.
 ##
 ## fprintd ships as a static, D-Bus-activated unit with no [Install] section,
 ## which is why the guide has you add "WantedBy=multi-user.target" to
@@ -760,25 +759,21 @@ systemctl enable bootc-fetch-apply-updates.timer
 ## "systemctl add-wants" does the same thing from the outside: it writes the
 ## multi-user.target.wants symlink in /etc without touching the vendor unit.
 ##
-## authselect then adds pam_fprintd to system-auth, which is what makes the
-## login screen and sudo offer the reader. The check after it fails the build
-## if the feature did not stick, rather than shipping an image that silently
-## asks for a password only. Fingerprints themselves are per-machine data in
-## /var/lib/fprint - recreated on boot by fprintd's own tmpfiles.d rule, so
-## section 10 needs nothing - and are enrolled after installing, with
-## fprintd-enroll.
-##
-## Measured on cosmic-atomic:44, which ships both packages already, and on
-## fedora-bootc:44, which ships neither: both end with pam_fprintd.so in
-## /etc/pam.d/system-auth. Not measured on the CentOS, AlmaLinux or
-## Hummingbird bases - if one cannot provide fprintd, this pkg_install is
-## where its build stops.
+## authselect's with-fingerprint feature is switched off: it puts pam_fprintd
+## in system-auth, so every service asks for a finger. Where a fingerprint is
+## used instead is chosen per service in Settings > Security (section 8c).
+## The check fails the build if the feature is still on. Fingerprints
+## themselves are per-machine data in /var/lib/fprint - recreated on boot by
+## fprintd's own tmpfiles.d rule, so section 10 needs nothing.
 
 pkg_install fprintd fprintd-pam
 systemctl add-wants multi-user.target fprintd.service
-authselect enable-feature with-fingerprint
+authselect disable-feature with-fingerprint
 authselect apply-changes
-authselect current | grep -qx -- '- with-fingerprint'
+if authselect current | grep -qx -- '- with-fingerprint'; then
+    echo "ERROR: authselect still puts fingerprints in system-auth." >&2
+    exit 1
+fi
 
 ## One unit is masked rather than enabled. systemd-remount-fs.service reads
 ## /etc/fstab and remounts / with the options listed there - but on a bootc
@@ -928,6 +923,40 @@ GREETD
 
 systemctl enable greetd.service
 systemctl set-default graphical.target
+
+
+#############################################################################
+## 8c. Fingerprints and security keys, per service
+#############################################################################
+##
+## Settings > Security chooses, for the login screen, sudo and the lock
+## screen, whether a fingerprint or a security key (pam_u2f) logs in besides
+## the password. Its root helper, /usr/libexec/niwaniwa-admin, writes those
+## choices into /etc/pam.d/niwaniwa-auth-<service>, and each service's own
+## PAM file includes that file just before its first auth line. Here the
+## include lines go in and the files start out empty, so every service asks
+## for the password only until something is chosen.
+##
+## greetd's PAM file comes in /usr/lib/pam.d, which PAM reads only when
+## /etc/pam.d has no file of the same name, so it is copied to /etc/pam.d
+## first. Every image build copies it afresh from that build's greetd. The
+## lock screen reads fingerprints itself (hyprlock's auth:fingerprint, in
+## /etc/niwaniwa/hyprlock-auth.conf, sourced by /etc/xdg/hypr/hyprlock.conf);
+## only security keys go through its PAM file. The checks fail the build if
+## an include did not go in.
+
+pkg_install pam-u2f pamu2fcfg
+[ -e /etc/pam.d/greetd ] || install -m 0644 /usr/lib/pam.d/greetd /etc/pam.d/greetd
+for hook in greetd:login sudo:sudo hyprlock:lock; do
+    pam="/etc/pam.d/${hook%%:*}"
+    include="auth       include      niwaniwa-auth-${hook##*:}"
+    grep -qxF "${include}" "${pam}" \
+        || awk -v line="${include}" '!done && /^-?auth[[:space:]]/ { print line; done = 1 } { print }' "${pam}" \
+            > "${pam}.new"
+    [ ! -e "${pam}.new" ] || mv "${pam}.new" "${pam}"
+    grep -qxF "${include}" "${pam}"
+    /usr/libexec/niwaniwa-admin auth "${hook##*:}" none
+done
 
 
 #############################################################################

@@ -19,6 +19,7 @@ ColumnLayout {
     Label {
         visible: group.title !== ""
         text: group.title
+        textFormat: Text.PlainText
         font.bold: true
     }
 

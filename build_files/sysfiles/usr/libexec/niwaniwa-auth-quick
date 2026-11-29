@@ -1,0 +1,18 @@
+#!/usr/bin/sh
+#
+# niwaniwa-auth-quick - tells the login screen's PAM stack whether to ask
+# for a fingerprint or a security key, through pam_exec (see niwaniwa-admin).
+#
+# The login screen (greeter.qml, running as greetd) writes the user name to
+# /run/niwaniwa-greeter/quick when Enter is pressed with no password typed.
+# This exits 0, so that the quick ways are asked, only when that mark exists,
+# belongs to greetd, is less than a minute old and names the user logging
+# in (PAM_USER). The mark is removed either way, so it serves one attempt.
+
+mark=/run/niwaniwa-greeter/quick
+[ -f "${mark}" ] || exit 1
+owner="$(stat -c %U "${mark}")"
+age=$(( $(date +%s) - $(stat -c %Y "${mark}") ))
+name="$(head -c 256 "${mark}")"
+rm -f "${mark}"
+[ "${owner}" = greetd ] && [ "${age}" -le 60 ] && [ -n "${PAM_USER:-}" ] && [ "${name}" = "${PAM_USER}" ]

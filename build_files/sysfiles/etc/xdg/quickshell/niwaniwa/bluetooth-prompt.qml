@@ -71,6 +71,8 @@ ShellRoot {
                 Label {
                     Layout.fillWidth: true
                     text: root.text.title
+                    // The device names itself.
+                    textFormat: Text.PlainText
                     font.bold: true
                     font.pixelSize: Theme.fontSize + 4
                     wrapMode: Text.Wrap
@@ -79,6 +81,7 @@ ShellRoot {
                 Label {
                     Layout.fillWidth: true
                     text: root.text.body
+                    textFormat: Text.PlainText
                     color: Theme.muted
                     wrapMode: Text.Wrap
                 }

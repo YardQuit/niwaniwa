@@ -1,0 +1,144 @@
+#!/usr/bin/bash
+#
+# niwaniwa-admin - the system changes Settings > Security makes, run as root
+# through pkexec (polkit action org.niwaniwa.admin: an administrator's
+# password, every time).
+#
+# Usage:
+#   pkexec /usr/libexec/niwaniwa-admin auth <service> <methods>
+#       which quick ways to log in a service takes besides the password.
+#       service: login (the login screen), sudo, or lock (the lock screen).
+#       methods: "none", or "fingerprint", "key" or "fingerprint,key".
+#   pkexec /usr/libexec/niwaniwa-admin key-add <credential>
+#       registers a security key for the account that ran pkexec. The
+#       credential is what "pamu2fcfg -n" prints, without the leading colon.
+#   pkexec /usr/libexec/niwaniwa-admin key-remove <number>
+#       removes that account's key by its place in the list, from 1.
+#
+# Only niwaniwa's own files are written: /etc/niwaniwa/auth, which holds the
+# choices, /etc/pam.d/niwaniwa-auth-<service>, which the service's PAM file
+# includes before its password line (build.sh adds that line),
+# /etc/niwaniwa/hyprlock-auth.conf for hyprlock's own fingerprint reader,
+# and /etc/niwaniwa/u2f_keys, the registered security keys, kept where only
+# root can change them so that nothing in a session can add a key of its
+# own. Every argument is checked before anything is written.
+set -euo pipefail
+umask 022
+
+die() { echo "niwaniwa-admin: $*" >&2; exit 2; }
+
+## NIWANIWA_ADMIN_ROOT puts every file under another folder, for the tests;
+## root never takes it (pkexec passes no environment on anyway).
+ROOT=""
+if [ "$(id -u)" != 0 ]; then
+    ROOT="${NIWANIWA_ADMIN_ROOT:?run through pkexec}"
+fi
+STATE="${ROOT}/etc/niwaniwa/auth"
+KEYS="${ROOT}/etc/niwaniwa/u2f_keys"
+LOCK_CONF="${ROOT}/etc/niwaniwa/hyprlock-auth.conf"
+PAM_DIR="${ROOT}/etc/pam.d"
+## The origin both pamu2fcfg and pam_u2f use, fixed so that renaming the
+## computer does not orphan the keys.
+ORIGIN="pam://niwaniwa"
+
+caller() {  # prints the name of the account that ran pkexec
+    local uid="${PKEXEC_UID:-}"
+    [[ ${uid} =~ ^[0-9]+$ ]] || die "not run through pkexec"
+    getent passwd "${uid}" | cut -d: -f1 | grep -E '^[a-z_][a-z0-9_.-]*$' || die "unknown account ${uid}"
+}
+
+keys_of() {  # $1: account; prints its credentials, one per line
+    awk -F: -v u="$1" '$1 == u { for (i = 2; i <= NF; i++) print $i; exit }' "${KEYS}" 2>/dev/null || true
+}
+
+other_keys() {  # $1: account; prints the key file's lines for every other account
+    awk -F: -v u="$1" '$1 != u' "${KEYS}" 2>/dev/null || true
+}
+
+state_of() {  # $1: service; prints its methods from the state file, "none" when unset
+    local value
+    value="$(sed -n "s/^$1=//p" "${STATE}" 2>/dev/null | tail -n 1)"
+    echo "${value:-none}"
+}
+
+write_file() {  # $1: path, $2: mode; the text on stdin replaces the file whole
+    mkdir -p "$(dirname "$1")"
+    cat > "$1.new"
+    chmod "$2" "$1.new"
+    mv "$1.new" "$1"
+}
+
+pam_file() {  # $1: service, $2: methods; writes /etc/pam.d/niwaniwa-auth-<service>
+    local lines=() gate=""
+    ## The lock screen reads fingerprints itself, beside the password field.
+    if [[ ,$2, == *,key,* ]]; then
+        lines+=("auth       sufficient   pam_u2f.so authfile=/etc/niwaniwa/u2f_keys origin=${ORIGIN} appid=${ORIGIN} cue")
+    fi
+    if [[ ,$2, == *,fingerprint,* ]] && [ "$1" != lock ]; then
+        lines+=("auth       sufficient   pam_fprintd.so max-tries=3 timeout=15")
+    fi
+    ## The login screen asks the quick ways only when Enter is pressed with
+    ## no password typed (niwaniwa-auth-quick says so); otherwise they are
+    ## jumped over and the password is checked at once.
+    if [ "$1" = login ] && [ "${#lines[@]}" -gt 0 ]; then
+        gate="auth       [success=ignore default=${#lines[@]}]   pam_exec.so quiet /usr/libexec/niwaniwa-auth-quick"
+    fi
+    {
+        echo "# Written by niwaniwa-admin (Settings > Security); replaced when the choice changes."
+        echo "# Quick ways to log in for \"$1\": $2."
+        [ -z "${gate}" ] || echo "${gate}"
+        [ "${#lines[@]}" -eq 0 ] || printf '%s\n' "${lines[@]}"
+    } | write_file "${PAM_DIR}/niwaniwa-auth-$1" 0644
+}
+
+lock_conf() {  # $1: methods for the lock screen; writes hyprlock's fingerprint switch
+    local enabled=false
+    [[ ,$1, == *,fingerprint,* ]] && enabled=true
+    printf '# Written by niwaniwa-admin (Settings > Security).\nauth {\n    fingerprint {\n        enabled = %s\n    }\n}\n' \
+        "${enabled}" | write_file "${LOCK_CONF}" 0644
+}
+
+case "${1:-}" in
+    auth)
+        [ $# -eq 3 ] || die "usage: auth <login|sudo|lock> <methods>"
+        [[ $2 =~ ^(login|sudo|lock)$ ]] || die "not a service: $2"
+        [[ $3 =~ ^(none|fingerprint|key|fingerprint,key|key,fingerprint)$ ]] || die "not a list of methods: $3"
+        methods="$3"
+        [ "${methods}" = key,fingerprint ] && methods=fingerprint,key
+        {
+            for service in login sudo lock; do
+                if [ "${service}" = "$2" ]; then
+                    echo "${service}=${methods}"
+                else
+                    echo "${service}=$(state_of "${service}")"
+                fi
+            done
+        } | write_file "${STATE}" 0644
+        pam_file "$2" "${methods}"
+        [ "$2" != lock ] || lock_conf "${methods}"
+        ;;
+    key-add)
+        [ $# -eq 2 ] || die "usage: key-add <credential>"
+        [[ $2 =~ ^[A-Za-z0-9+/=_-]{16,1024},[A-Za-z0-9+/=_-]{16,1024},(es256|eddsa|rs256),[+a-z]{0,32}$ ]] \
+            || die "not a credential from pamu2fcfg"
+        user="$(caller)"
+        current="$(keys_of "${user}")"
+        [ "$(grep -c . <<< "${current}")" -lt 10 ] || die "ten keys is the most"
+        ! cut -d, -f1 <<< "${current}" | grep -qxF -- "${2%%,*}" || die "that key is registered already"
+        { other_keys "${user}"; { [ -z "${current}" ] || echo "${current}"; echo "$2"; } | paste -sd ':' | sed "s/^/${user}:/"; } \
+            | write_file "${KEYS}" 0644
+        ;;
+    key-remove)
+        [ $# -eq 2 ] || die "usage: key-remove <number>"
+        [[ $2 =~ ^[1-9][0-9]?$ ]] || die "not a key number: $2"
+        user="$(caller)"
+        current="$(keys_of "${user}")"
+        [ "$(grep -c . <<< "${current}")" -ge "$2" ] || die "no key number $2"
+        rest="$(sed "$2d" <<< "${current}")"
+        { other_keys "${user}"; [ -z "${rest}" ] || paste -sd ':' <<< "${rest}" | sed "s/^/${user}:/"; } \
+            | write_file "${KEYS}" 0644
+        ;;
+    *)
+        die "usage: auth <service> <methods> | key-add <credential> | key-remove <number>"
+        ;;
+esac
