@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
-<!-- Lets Settings > Security run niwaniwa-admin as root after an
-     administrator's password, asked every time: a remembered password
-     would let anything else in the session register a key of its own. -->
+<!-- Lets Settings > Security and Settings > Firewall run niwaniwa-admin
+     as root after an administrator's password, asked every time: a
+     remembered password would let anything else in the session register a
+     key of its own. -->
 <policyconfig>
   <vendor>Niwaniwa</vendor>
   <action id="org.niwaniwa.admin">
-    <description>Change how you log in</description>
-    <message>Settings needs an administrator's password to change how you log in.</message>
+    <description>Change how you log in or the firewall</description>
+    <message>Settings needs an administrator's password to change how you log in or to switch the firewall.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>

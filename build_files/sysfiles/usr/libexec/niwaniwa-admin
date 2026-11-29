@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 #
-# niwaniwa-admin - the system changes Settings > Security makes, run as root
-# through pkexec (polkit action org.niwaniwa.admin: an administrator's
+# niwaniwa-admin - the system changes Settings > Security and Settings >
+# Firewall make, run as root through pkexec (polkit action org.niwaniwa.admin: an administrator's
 # password, every time).
 #
 # Usage:
@@ -14,6 +14,9 @@
 #       credential is what "pamu2fcfg -n" prints, without the leading colon.
 #   pkexec /usr/libexec/niwaniwa-admin key-remove <number>
 #       removes that account's key by its place in the list, from 1.
+#   pkexec /usr/libexec/niwaniwa-admin firewall <on|off>
+#       starts firewalld and starts it at every boot, or stops it and
+#       leaves it stopped.
 #
 # Only niwaniwa's own files are written: /etc/niwaniwa/auth, which holds the
 # choices, /etc/pam.d/niwaniwa-auth-<service>, which the service's PAM file
@@ -40,6 +43,9 @@ PAM_DIR="${ROOT}/etc/pam.d"
 ## The origin both pamu2fcfg and pam_u2f use, fixed so that renaming the
 ## computer does not orphan the keys.
 ORIGIN="pam://niwaniwa"
+## The tests put a stand-in for systemctl here; root always runs the real one.
+SYSTEMCTL="systemctl"
+[ -z "${ROOT}" ] || SYSTEMCTL="${NIWANIWA_ADMIN_SYSTEMCTL:-false}"
 
 caller() {  # prints the name of the account that ran pkexec
     local uid="${PKEXEC_UID:-}"
@@ -138,7 +144,15 @@ case "${1:-}" in
         { other_keys "${user}"; [ -z "${rest}" ] || paste -sd ':' <<< "${rest}" | sed "s/^/${user}:/"; } \
             | write_file "${KEYS}" 0644
         ;;
+    firewall)
+        [ $# -eq 2 ] || die "usage: firewall <on|off>"
+        case "$2" in
+            on) "${SYSTEMCTL}" enable --now firewalld.service ;;
+            off) "${SYSTEMCTL}" disable --now firewalld.service ;;
+            *) die "not on or off: $2" ;;
+        esac
+        ;;
     *)
-        die "usage: auth <service> <methods> | key-add <credential> | key-remove <number>"
+        die "usage: auth <service> <methods> | key-add <credential> | key-remove <number> | firewall <on|off>"
         ;;
 esac

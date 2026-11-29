@@ -13,6 +13,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Widgets
 import "controlcenter"
@@ -21,18 +22,18 @@ ShellRoot {
     id: root
 
     readonly property var panels: [
-        { id: "appearance", name: "Appearance", icon: "preferences-desktop-theme", source: "controlcenter/AppearancePanel.qml" },
-        { id: "displays", name: "Displays", icon: "preferences-desktop-display", source: "controlcenter/DisplaysPanel.qml" },
-        { id: "sound", name: "Sound", icon: "audio-volume-high", source: "controlcenter/SoundPanel.qml" },
-        { id: "power", name: "Power", icon: "battery", source: "controlcenter/PowerPanel.qml" },
-        { id: "network", name: "Network", icon: "network-wireless", source: "controlcenter/NetworkPanel.qml" },
-        { id: "bluetooth", name: "Bluetooth", icon: "bluetooth", source: "controlcenter/BluetoothPanel.qml" },
-        { id: "keyboard", name: "Keyboard", icon: "preferences-desktop-keyboard", source: "controlcenter/KeyboardPanel.qml" },
-        { id: "mouse", name: "Mouse & touchpad", icon: "preferences-desktop-mouse", source: "controlcenter/MousePanel.qml" },
-        { id: "users", name: "Users", icon: "system-users", source: "controlcenter/UsersPanel.qml" },
-        { id: "security", name: "Security", icon: "security-high", source: "controlcenter/SecurityPanel.qml" },
-        { id: "firewall", name: "Firewall", icon: "firewall-config", source: "controlcenter/FirewallPanel.qml" },
-        { id: "about", name: "About", icon: "help-about", source: "controlcenter/AboutPanel.qml" },
+        { id: "appearance", name: "Appearance", icon: "preferences-desktop-appearance-symbolic", source: "controlcenter/AppearancePanel.qml" },
+        { id: "displays", name: "Displays", icon: "video-display-symbolic", source: "controlcenter/DisplaysPanel.qml" },
+        { id: "sound", name: "Sound", icon: "audio-volume-high-symbolic", source: "controlcenter/SoundPanel.qml" },
+        { id: "power", name: "Power", icon: "battery-symbolic", source: "controlcenter/PowerPanel.qml" },
+        { id: "network", name: "Network", icon: "network-wireless-symbolic", source: "controlcenter/NetworkPanel.qml" },
+        { id: "bluetooth", name: "Bluetooth", icon: "bluetooth-symbolic", source: "controlcenter/BluetoothPanel.qml" },
+        { id: "keyboard", name: "Keyboard", icon: "input-keyboard-symbolic", source: "controlcenter/KeyboardPanel.qml" },
+        { id: "mouse", name: "Mouse & touchpad", icon: "input-mouse-symbolic", source: "controlcenter/MousePanel.qml" },
+        { id: "users", name: "Users", icon: "system-users-symbolic", source: "controlcenter/UsersPanel.qml" },
+        { id: "security", name: "Security", icon: "auth-fingerprint-symbolic", source: "controlcenter/SecurityPanel.qml" },
+        { id: "firewall", name: "Firewall", icon: "security-high-symbolic", source: "controlcenter/FirewallPanel.qml" },
+        { id: "about", name: "About", icon: "help-about-symbolic", source: "controlcenter/AboutPanel.qml" },
     ]
     property int current: Math.max(0, panels.findIndex(p => p.id === Quickshell.env("NIWANIWA_SETTINGS_PANEL")))
 
@@ -75,9 +76,17 @@ ShellRoot {
                             }
                             contentItem: RowLayout {
                                 spacing: 10
+                                // One-colour icons drawn in the text's colour, so they
+                                // show on any theme whatever its icon set.
                                 IconImage {
                                     implicitSize: 20
-                                    source: Quickshell.iconPath(entry.modelData.icon, "preferences-system")
+                                    source: Quickshell.iconPath(entry.modelData.icon, "preferences-system-symbolic")
+                                    layer.enabled: true
+                                    layer.effect: MultiEffect {
+                                        brightness: 1.0
+                                        colorization: 1.0
+                                        colorizationColor: entry.highlighted ? Theme.background : Theme.foreground
+                                    }
                                 }
                                 Label {
                                     Layout.fillWidth: true

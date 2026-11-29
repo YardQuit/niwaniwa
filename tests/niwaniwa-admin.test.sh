@@ -1,14 +1,16 @@
 #!/usr/bin/bash
 #
-# Checks niwaniwa-admin, the root helper behind Settings > Security, and
+# Checks niwaniwa-admin, the root helper behind Settings > Security and
+# Settings > Firewall, and
 # niwaniwa-auth-quick, the login screen's gate.
 #
 # Usage:
 #   ./tests/niwaniwa-admin.test.sh
 #
 # Runs as the ordinary user: NIWANIWA_ADMIN_ROOT points every file at a
-# temporary directory, and PKEXEC_UID is the test's own account. Nothing in
-# the real /etc is read or written.
+# temporary directory, PKEXEC_UID is the test's own account and
+# NIWANIWA_ADMIN_SYSTEMCTL a stand-in that only records its arguments.
+# Nothing in the real /etc is read or written and no service is touched.
 #
 # set -e is deliberately absent: this reports rather than aborts.
 set -uo pipefail
@@ -85,6 +87,17 @@ refused "a number that is not one is refused" key-remove '1d'
 check "removing the last removes the account's line" "0" "$(grep -c "^${ME}:" "${WORK}/etc/niwaniwa/u2f_keys")"
 PKEXEC_UID=abc refused "a caller that is not a number is refused" key-add "${K3}"
 NIWANIWA_ADMIN_ROOT= refused "without pkexec or a test root it refuses" auth sudo none
+
+echo "firewall"
+printf '#!/bin/sh\necho "$@" >> "%s"\n' "${WORK}/systemctl.log" > "${WORK}/systemctl"
+chmod +x "${WORK}/systemctl"
+export NIWANIWA_ADMIN_SYSTEMCTL="${WORK}/systemctl"
+"${ADMIN}" firewall on
+"${ADMIN}" firewall off
+check "on enables and starts, off disables and stops" \
+    "enable --now firewalld.service|disable --now firewalld.service" "$(paste -sd '|' "${WORK}/systemctl.log")"
+refused "anything but on or off is refused" firewall restart
+refused "a missing state is refused" firewall
 
 echo "files"
 check "files are readable by all, written by their owner" "644" "$(stat -c %a "${WORK}/etc/niwaniwa/u2f_keys")"

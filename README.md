@@ -186,7 +186,7 @@ QuickShell like the bar and in the same colours. Its panels:
 | Mouse & touchpad | Pointer speed and acceleration, left-handed, natural scrolling for mouse and touchpad, tap to click, touchpad off while typing. |
 | Users | Your name on the login screen and your picture (through AccountsService), and your password (`passwd` in a terminal). |
 | Security | Fingerprints per finger, security keys, and where each is used: the login screen, `sudo`, the lock screen. |
-| Firewall | firewalld's zone, and the services and ports let in. |
+| Firewall | firewalld on or off, its zone, the services and ports let in, and rules that allow, refuse or ignore one address or network. |
 | About | The computer's name, the system and its image, the hardware, and updates: a staged update and a check for a newer image. |
 
 It changes things through the same commands and files you would use by hand,
@@ -552,7 +552,7 @@ rides the newest, so it can never be pruned away. Change
 | `build_files/sysfiles/usr/bin/niwaniwa-control-center` | Opens the Settings app (`control-center.qml`). |
 | `build_files/sysfiles/usr/bin/niwaniwa-idle` | Locks, turns the screen off and suspends after the idle times, on AC or battery (runs hypridle). |
 | `build_files/sysfiles/usr/bin/niwaniwa-bluetooth-agent` | Answers Bluetooth pairing requests, asking in `bluetooth-prompt.qml`. |
-| `build_files/sysfiles/usr/libexec/niwaniwa-admin` | The root helper behind Settings > Security (run through `pkexec`, polkit action `org.niwaniwa.admin`). |
+| `build_files/sysfiles/usr/libexec/niwaniwa-admin` | The root helper behind Settings > Security and the firewall switch (run through `pkexec`, polkit action `org.niwaniwa.admin`). |
 | `build_files/sysfiles/usr/libexec/niwaniwa-auth-quick` | Tells the login screen's PAM whether to ask for a fingerprint or key. |
 | `build_files/sysfiles/etc/xdg/hypr/hyprlock.conf` | The lock screen. |
 | `build_files/sysfiles/usr/share/niwaniwa/settings` | The default settings. |
