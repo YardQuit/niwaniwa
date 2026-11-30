@@ -194,7 +194,7 @@ QuickShell like the bar and in the same colours. Its panels:
 | --- | --- |
 | Appearance | The theme, the wallpaper among the theme's backgrounds and your pictures in `~/Pictures/Wallpapers`, and the fonts: the system's (the shell, Settings, the launcher and, once chosen, GTK applications) and the top bar's, each a family and a size. |
 | Top bar | Which items the bar shows, on which side and in what order: workspaces, layout, window title, tray, network, Bluetooth, volume, battery, clock, power menu and each installed applet. |
-| Displays | Each screen's resolution, scale, rotation and place, and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. |
+| Displays | Where the screens stand, dragged in a map of them that snaps to their edges, and each screen's resolution, scale, orientation (turned and flipped) and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. |
 | Sound | Output and input devices, their volume and mute, and each playing application's volume. |
 | Power | The battery, the power mode (performance, balanced, power saver), when the screensaver starts, the screen turns off and the computer suspends, separately on AC and on battery, and when the password is asked for: as the screensaver ends, as the screen turns off, or never. |
 | Network | Wi-Fi on or off, its networks (connect, password, forget) and the wired connections. VPN, enterprise Wi-Fi and fixed addresses open `nm-connection-editor`. |

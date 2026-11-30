@@ -144,6 +144,49 @@ check_sides "an applet named nowhere comes first on the right" \
     "workspaces,layout | title | applet:demo,tray,network,bluetooth,volume,battery,clock,power" \
     -v "${WORK}/applets:/tmp/.local/share/quickshell/bar-applets:ro,Z"
 
+echo "displays arrangement"
+# Three screens from a stand-in hyprctl: a laptop at 125 %, a 4K screen at
+# 150 % and a 1080p one turned 90°. Dragging the turned one to just left of
+# the laptop snaps it to the laptop's edge, and the layout starts at 0, 0.
+mkdir -m 0755 "${WORK}/hypr"
+cat > "${WORK}/hypr/hyprctl" <<'STUB'
+#!/bin/sh
+[ "$*" = "monitors all -j" ] && cat <<'JSON'
+[{"name":"eDP-1","width":2560,"height":1600,"x":0,"y":0,"scale":1.25,"transform":0,"disabled":false},
+ {"name":"DP-1","width":3840,"height":2160,"x":2048,"y":0,"scale":1.5,"transform":0,"disabled":false},
+ {"name":"HDMI-A-1","width":1920,"height":1080,"x":4608,"y":0,"scale":1,"transform":1,"disabled":false}]
+JSON
+STUB
+chmod 0755 "${WORK}/hypr/hyprctl"
+cat > "${WORK}/bar/displays-place.qml" <<'QML'
+import QtQuick
+import Quickshell
+import "controlcenter"
+ShellRoot {
+    FloatingWindow {
+        DisplaysPanel {
+            id: panel
+            Timer {
+                interval: 1500
+                running: true
+                onTriggered: {
+                    panel.place(2, -1050, 20, 80);
+                    console.warn("placed " + panel.pending.map(p => p.name + "@" + p.x + "x" + p.y).join(" "));
+                }
+            }
+        }
+    }
+}
+QML
+got="$(qml_output "${WORK}/bar" displays-place.qml -e PATH=/hypr:/usr/bin:/bin -v "${WORK}/hypr:/hypr:ro,Z" \
+    | sed -n 's/.*WARN qml: placed //p' | tail -n 1)"
+if [ "${got}" = "eDP-1@1080x0 DP-1@3128x0 HDMI-A-1@0x0" ]; then
+    ok "a dragged screen snaps to the next one's edge, and the layout starts at 0, 0"
+else
+    fail "a dragged screen snaps to the next one's edge, and the layout starts at 0, 0"
+    echo "        got: ${got}"
+fi
+
 echo "screensaver"
 # Started at once, as a FloatingWindow, like the bar.
 sed -i -e 's/^        PanelWindow {/        FloatingWindow {/' -e '/anchors { top: true; bottom: true/d' \

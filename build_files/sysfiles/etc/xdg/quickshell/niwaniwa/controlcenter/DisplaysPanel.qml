@@ -1,4 +1,5 @@
-// Displays: each screen's resolution, scale, rotation and place, and whether
+// Displays: where the screens sit beside each other (dragged in a small
+// map of them), and each screen's resolution, scale, orientation and whether
 // it is used. "Apply" writes ~/.config/niwaniwa/monitors.lua, one hl.monitor
 // line per screen, which niwaniwa.lua loads, and reloads Hyprland. Unless
 // the change is kept within 15 seconds, the previous file comes back, so a
@@ -21,14 +22,9 @@ Panel {
 
     readonly property string file: Settings.configHome + "/niwaniwa/monitors.lua"
     readonly property var scales: [1, 1.25, 1.5, 1.75, 2]
-    readonly property var rotations: ["Normal", "90°", "180°", "270°"]
-    readonly property var places: [
-        { label: "Automatic", value: "auto" },
-        { label: "Right of the others", value: "auto-right" },
-        { label: "Left of the others", value: "auto-left" },
-        { label: "Above the others", value: "auto-up" },
-        { label: "Below the others", value: "auto-down" },
-    ]
+    // Hyprland's transforms 0 to 7: the four turns, then the same flipped.
+    readonly property var rotations: ["Normal", "90°", "180°", "270°",
+        "Flipped", "Flipped, 90°", "Flipped, 180°", "Flipped, 270°"]
 
     // The screens as Hyprland reports them, and the settings being edited.
     property var screens: []
@@ -61,9 +57,56 @@ Panel {
             enabled: !m.disabled,
             mode: savedMode(m.name),
             scale: Number(m.scale),
-            transform: m.transform % 4,
-            position: "auto",
+            transform: m.transform % 8,
+            x: m.x ?? 0,
+            y: m.y ?? 0,
+            // Where it sits is kept as Hyprland has it until it is dragged.
+            placed: true,
+            width: m.width,
+            height: m.height,
         };
+    }
+
+    // A pending screen's size on the desktop: its mode over its scale, turned
+    // for 90° and 270°.
+    function logicalSize(p) {
+        const mode = /^(\d+)x(\d+)/.exec(p.mode);
+        const w = mode ? Number(mode[1]) : p.width;
+        const h = mode ? Number(mode[2]) : p.height;
+        const turned = p.transform % 2 === 1;
+        return { w: Math.round((turned ? h : w) / p.scale), h: Math.round((turned ? w : h) / p.scale) };
+    }
+
+    // Moves screen "index" to x, y, then to the nearest edge of another screen
+    // within "snap", and shifts all of them so the top left is 0, 0.
+    function place(index, x, y, snap) {
+        const copy = pending.map(p => Object.assign({}, p));
+        const me = logicalSize(copy[index]);
+        let bestX = x, bestY = y, dx = snap, dy = snap;
+        copy.forEach((o, i) => {
+            if (i === index || !o.enabled)
+                return;
+            const s = logicalSize(o);
+            for (const cx of [o.x + s.w, o.x - me.w, o.x, o.x + s.w - me.w])
+                if (Math.abs(cx - x) < dx) { dx = Math.abs(cx - x); bestX = cx; }
+            for (const cy of [o.y, o.y + s.h, o.y - me.h, o.y + s.h - me.h])
+                if (Math.abs(cy - y) < dy) { dy = Math.abs(cy - y); bestY = cy; }
+        });
+        copy[index].x = Math.round(bestX);
+        copy[index].y = Math.round(bestY);
+        const used = copy.filter(p => p.enabled);
+        const minX = Math.min(...used.map(p => p.x)), minY = Math.min(...used.map(p => p.y));
+        for (const p of copy) {
+            p.x -= minX;
+            p.y -= minY;
+            p.placed = true;
+        }
+        pending = copy;
+    }
+
+    // Lets Hyprland place every screen itself again.
+    function placeAutomatically() {
+        pending = pending.map(p => Object.assign({}, p, { placed: false }));
     }
 
     function change(index, key, value) {
@@ -83,7 +126,7 @@ Panel {
                 lines.push("hl.monitor({ output = " + luaString(p.name) + ", disabled = true })");
             else
                 lines.push("hl.monitor({ output = " + luaString(p.name) + ", mode = " + luaString(p.mode)
-                    + ", position = " + luaString(p.position) + ", scale = " + p.scale
+                    + ", position = " + luaString(p.placed ? p.x + "x" + p.y : "auto") + ", scale = " + p.scale
                     + ", transform = " + p.transform + " })");
         }
         return lines.join("\n") + "\n";
@@ -168,6 +211,104 @@ Panel {
         }
     }
 
+    Group {
+        visible: panel.pending.filter(p => p.enabled).length > 1
+        title: "Arrangement"
+        description: "Drag a screen to where it stands; it snaps to the edges of the others. Apply to use it."
+
+        // The screens in use drawn to scale, each named and numbered.
+        Item {
+            id: map
+            Layout.fillWidth: true
+            Layout.margins: 14
+            implicitHeight: 220
+
+            readonly property var used: panel.pending.map((p, i) => ({ p: p, i: i, s: panel.logicalSize(p) }))
+                .filter(e => e.p.enabled)
+            readonly property real spanW: Math.max(1, ...used.map(e => e.p.x + e.s.w))
+            readonly property real spanH: Math.max(1, ...used.map(e => e.p.y + e.s.h))
+            // Desktop pixels to map pixels, leaving room to drag past the edges.
+            readonly property real factor: Math.min(width / spanW, height / spanH) * 0.7
+            readonly property real offsetX: (width - spanW * factor) / 2
+            readonly property real offsetY: (height - spanH * factor) / 2
+
+            Rectangle {
+                anchors.fill: parent
+                color: "transparent"
+                border.width: 1
+                border.color: Theme.line
+            }
+
+            Repeater {
+                model: map.used
+
+                Rectangle {
+                    id: box
+                    required property var modelData
+                    readonly property bool dragging: area.drag.active
+
+                    x: map.offsetX + modelData.p.x * map.factor
+                    y: map.offsetY + modelData.p.y * map.factor
+                    width: modelData.s.w * map.factor
+                    height: modelData.s.h * map.factor
+                    color: dragging ? Theme.accent : Theme.surface
+                    border.width: 1
+                    border.color: area.containsMouse || dragging ? Theme.accent : Theme.muted
+                    z: dragging ? 1 : 0
+
+                    Column {
+                        anchors.centerIn: parent
+                        Label {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: String(box.modelData.i + 1)
+                            font.pixelSize: Theme.fontSizeTitle
+                            font.bold: true
+                            color: box.dragging ? Theme.background : Theme.foreground
+                        }
+                        Label {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: box.modelData.p.name
+                            font.pixelSize: Theme.fontSizeSmall
+                            color: box.dragging ? Theme.background : Theme.muted
+                        }
+                    }
+
+                    MouseArea {
+                        id: area
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.SizeAllCursor
+                        drag.target: box
+                        drag.threshold: 2
+                        onReleased: {
+                            if (!drag.active && Math.abs(box.x - (map.offsetX + box.modelData.p.x * map.factor)) < 1)
+                                return;
+                            panel.place(box.modelData.i, (box.x - map.offsetX) / map.factor,
+                                        (box.y - map.offsetY) / map.factor, 80);
+                        }
+                    }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.margins: 14
+            Layout.topMargin: 0
+            Label {
+                Layout.fillWidth: true
+                text: panel.pending.every(p => !p.placed) ? "Hyprland places them; drag one to place them yourself."
+                    : panel.pending.filter(p => p.enabled).map((p, i) => p.name + " at " + p.x + ", " + p.y).join("   ")
+                color: Theme.muted
+                font.pixelSize: Theme.fontSizeSmall
+                wrapMode: Text.Wrap
+            }
+            Button {
+                text: "Place automatically"
+                onClicked: panel.placeAutomatically()
+            }
+        }
+    }
+
     Repeater {
         model: panel.screens
 
@@ -179,7 +320,8 @@ Panel {
             readonly property var modes: [...new Set((modelData.availableModes ?? []).map(m => m.replace(/Hz$/, "")))]
             readonly property int enabledCount: panel.pending.filter(p => p.enabled).length
 
-            title: (modelData.make && modelData.model ? modelData.make + " " + modelData.model : modelData.description) + " (" + modelData.name + ")"
+            title: (index + 1) + ". " + (modelData.make && modelData.model ? modelData.make + " " + modelData.model
+                : modelData.description) + " (" + modelData.name + ")"
 
             Option {
                 label: "Use this screen"
@@ -215,24 +357,13 @@ Panel {
             }
 
             Option {
-                label: "Rotation"
+                label: "Orientation"
                 visible: screenGroup.entry.enabled
                 ComboBox {
                     implicitWidth: 240
                     model: panel.rotations
                     currentIndex: screenGroup.entry.transform
                     onActivated: i => panel.change(screenGroup.index, "transform", i)
-                }
-            }
-
-            Option {
-                label: "Place"
-                visible: screenGroup.entry.enabled && panel.screens.length > 1
-                ComboBox {
-                    implicitWidth: 240
-                    model: panel.places.map(p => p.label)
-                    currentIndex: Math.max(0, panel.places.findIndex(p => p.value === screenGroup.entry.position))
-                    onActivated: i => panel.change(screenGroup.index, "position", panel.places[i].value)
                 }
             }
         }
