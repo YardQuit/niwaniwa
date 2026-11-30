@@ -9,6 +9,12 @@
 # lists them.
 theme=ao
 
+# Dark or light for GTK applications, Firefox, Chromium and Qt dialogs:
+# "dark", "light", or empty for the theme's own. Against the theme's own
+# mode, GTK applications keep their stock colours with the theme's accent;
+# the bar and the terminals keep the theme's colours.
+mode=
+
 # The wallpaper: an image file. Empty means the theme's own first background.
 # Switching theme empties it again.
 wallpaper=

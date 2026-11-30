@@ -1,7 +1,7 @@
-// Appearance: the theme, the wallpaper among the theme's backgrounds and
-// the pictures in ~/Pictures/Wallpapers, and the fonts of the system, the
-// top bar and the terminals. Changes go through niwaniwa-theme and the
-// settings, as they would from a terminal.
+// Appearance: the theme and its dark or light mode, the wallpaper among the
+// theme's backgrounds and the pictures in ~/Pictures/Wallpapers, and the
+// fonts of the system, the top bar and the terminals. Changes go through
+// niwaniwa-theme and the settings, as they would from a terminal.
 
 import QtQuick
 import QtQuick.Layouts
@@ -76,6 +76,18 @@ Panel {
                         run.running = true;
                     }
                 }
+            }
+        }
+
+        Option {
+            label: "Dark or light"
+            description: "For applications and file choosers. Against the theme's own, applications keep their stock colours with the theme's accent."
+            ComboBox {
+                readonly property var modes: ["", "dark", "light"]
+                implicitWidth: 200
+                model: ["The theme's own", "Dark", "Light"]
+                currentIndex: Math.max(0, modes.indexOf(Settings.values.mode ?? ""))
+                onActivated: i => Settings.save({ mode: modes[i] })
             }
         }
     }

@@ -193,7 +193,7 @@ QuickShell like the bar and in the same colours. Its panels:
 
 | Panel | What it changes |
 | --- | --- |
-| Appearance | The theme, the wallpaper among the theme's backgrounds and your pictures in `~/Pictures/Wallpapers`, and the fonts: the system's (the shell, Settings, the launcher and, once chosen, GTK applications), the top bar's and the terminals', each a family and a size. |
+| Appearance | The theme and whether applications are dark or light, the wallpaper among the theme's backgrounds and your pictures in `~/Pictures/Wallpapers`, and the fonts: the system's (the shell, Settings, the launcher and, once chosen, GTK applications), the top bar's and the terminals', each a family and a size. |
 | Top bar | Which items the bar shows, on which side and in what order: workspaces, layout, window title, tray, network, Bluetooth, volume, battery, clock, power menu and each installed applet. |
 | Displays | Where the screens stand, dragged in a map of them that snaps to their edges, and each screen's resolution, scale, orientation (turned and flipped) and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. |
 | Sound | Output and input devices, their volume and mute, and each playing application's volume. |
@@ -220,6 +220,7 @@ changes one. The bar follows a change at once.
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `theme` | `ao` | The theme. |
+| `mode` | (empty) | `dark` or `light` for GTK applications, Firefox, Chromium and file choosers; empty means the theme's own. |
 | `wallpaper` | (empty) | An image to use as the wallpaper; empty means the theme's own. Switching theme empties it. |
 | `screen_off_ac` | `600` | Seconds idle on AC before the screen locks and turns off; `0` is never. |
 | `suspend_ac` | `0` | Seconds idle on AC before the computer suspends; `0` is never. |
@@ -266,6 +267,16 @@ open windows at once; the colours reach a window when its application next
 starts. Flatpak's GTK applications follow too: the first `niwaniwa-theme
 apply` lets every Flatpak application read the two GTK folders (`flatpak
 override --user`; `flatpak override --user --reset` undoes it).
+
+Ao is dark and Ao Light is light: a theme's `colors.toml` says which, and
+switching theme switches GTK applications, Firefox, Chromium and file
+choosers with it. The `mode` setting (Settings > Appearance, "Dark or
+light") overrides that, so a dark theme can have light applications or the
+other way round. Against the theme's own mode the applications keep GTK's
+stock light or dark colours with the theme's accent, while the bar and the
+terminals keep the theme's colours. Qt's file dialogs, such as the picture
+chooser in Settings > Users, come from the GTK portal, so they follow the
+mode too.
 
 The terminals follow the theme as well, whether they are installed yet or
 not, so one installed later starts in the theme. `niwaniwa-theme` writes the

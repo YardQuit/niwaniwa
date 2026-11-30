@@ -6,7 +6,8 @@
 # started in the same command, after the environment is imported. The
 # polkit agent's unit has ConditionEnvironment=WAYLAND_DISPLAY: started too
 # early it is skipped without a word, and then no password prompt ever
-# appears for pkexec or firewall-cmd.
+# appears for pkexec or firewall-cmd. It also checks that Qt's file dialogs
+# come from the GTK portal, which follows dark or light.
 #
 # Usage:
 #   ./tests/session-start.test.sh
@@ -42,6 +43,20 @@ for unit in hyprpolkitagent xdg-desktop-autostart.target; do
         echo "        ${line}"
     fi
 done
+
+## Qt's file dialogs (the Settings app's picture chooser) come from the GTK
+## portal, which follows dark or light; Qt's own dialog is always light.
+if grep -qF 'hl.env("QT_QPA_PLATFORMTHEME", "xdgdesktopportal")' "${CONFIG}"; then
+    ok "Qt asks the desktop portal for file dialogs"
+else
+    fail "Qt asks the desktop portal for file dialogs"
+fi
+if grep -qx 'default=gtk' "${ROOT}/build_files/sysfiles/usr/share/xdg-desktop-portal/hyprland-portals.conf" 2>/dev/null
+then
+    ok "the GTK portal answers in the Hyprland session"
+else
+    fail "the GTK portal answers in the Hyprland session"
+fi
 
 echo
 echo "${PASS} passed, ${FAIL} failed"

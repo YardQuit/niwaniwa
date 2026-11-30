@@ -259,6 +259,30 @@ grep -qx 'color0 #424242' "${K}/niwaniwa-theme.conf" && ok "a light theme's blac
 grep -qx 'color7 #6a7282' "${K}/niwaniwa-theme.conf" && ok "a light theme's white is a grey" \
     || fail "a light theme's white is a grey"
 
+echo "mode"
+check "the mode follows the theme by default" "" "$(niwaniwa-settings get mode)"
+: > "${LOG}"
+niwaniwa-settings set mode dark
+grep -q "color-scheme prefer-dark" "${LOG}" && ok "mode=dark makes a light theme dark" \
+    || fail "mode=dark makes a light theme dark"
+grep -q "gtk-theme adw-gtk3-dark" "${LOG}" && ok "mode=dark gives GTK 3 the dark look" \
+    || fail "mode=dark gives GTK 3 the dark look"
+grep -q 'window-bg-color' "${GTK4}/niwaniwa.css" && fail "against the theme's mode GTK keeps its own colours" \
+    || ok "against the theme's mode GTK keeps its own colours"
+grep -qx '  --accent-bg-color: #123456;' "${GTK4}/niwaniwa.css" && ok "against the theme's mode the accent stays" \
+    || fail "against the theme's mode the accent stays"
+grep -qx 'color0 #424242' "${K}/niwaniwa-theme.conf" && ok "the terminals keep the theme's colours" \
+    || fail "the terminals keep the theme's colours"
+grep -q 'swaybg' "${LOG}" && fail "changing the mode leaves the wallpaper alone" \
+    || ok "changing the mode leaves the wallpaper alone"
+: > "${LOG}"
+niwaniwa-theme full >/dev/null
+grep -q 'window-bg-color' "${GTK4}/niwaniwa.css" && ok "a theme of the chosen mode gives GTK its colours" \
+    || fail "a theme of the chosen mode gives GTK its colours"
+niwaniwa-settings set mode ""
+niwaniwa-theme pale >/dev/null
+grep -q "color-scheme prefer-light" "${LOG}" && ok "an empty mode follows the theme again" \
+    || fail "an empty mode follows the theme again"
 niwaniwa-theme ao >/dev/null
 
 if niwaniwa-theme no-such-theme 2>/dev/null; then

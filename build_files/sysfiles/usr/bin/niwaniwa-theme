@@ -8,6 +8,7 @@
 #   niwaniwa-theme next         switch to the next theme in the list
 #   niwaniwa-theme apply        apply the current theme (run at login)
 #   niwaniwa-theme fonts        give GTK applications the "font" setting
+#   niwaniwa-theme mode         give GTK applications the "mode" setting
 #   niwaniwa-theme terminals    give the terminals the theme and terminal font
 #
 # A theme is a folder in Omarchy's theme format, looked for first in
@@ -16,7 +17,7 @@
 #   colors.toml    the palette; the bar, GTK applications and the terminals
 #                  (kitty, Alacritty, Ghostty, foot, WezTerm) take their
 #                  colours from it, and its "mode" (dark or light) sets GTK's
-#                  colour scheme
+#                  colour scheme unless the "mode" setting names one
 #   kitty.conf, alacritty.toml, ghostty.conf
 #                  a terminal's colours as the theme's author made them,
 #                  used in place of those written from colors.toml
@@ -84,6 +85,15 @@ mode_of() {  # $1: theme folder; prints "light" for a theme whose colors.toml sa
     if grep -qE '^mode[[:space:]]*=[[:space:]]*"light"' "$1/colors.toml"; then echo light; else echo dark; fi
 }
 
+wanted_mode() {  # $1: theme folder; prints the "mode" setting when it is dark or light, else the theme's mode
+    local mode
+    mode="$(niwaniwa-settings get mode)"
+    case "${mode}" in
+        dark|light) echo "${mode}" ;;
+        *) mode_of "$1" ;;
+    esac
+}
+
 gtk_import() {  # $1: GTK config folder; makes its gtk.css load niwaniwa.css, keeping the rest of the file
     ## An @import must come before any other rule, so it goes first.
     include_line "$1/gtk.css" '@import url("niwaniwa.css");'
@@ -94,6 +104,10 @@ gtk_style() {  # $1: theme folder; writes the theme's colours and square window 
     ## same names as @define-color, so both are written from colors.toml into
     ## niwaniwa.css beside each gtk.css, which imports it. A colour the theme
     ## lacks is left out, and GTK's own takes its place.
+    ##
+    ## When the "mode" setting asks for the opposite of the theme's own mode,
+    ## the theme's background and text colours would undo it, so GTK keeps
+    ## its own light or dark colours and takes only the theme's accent.
     ##
     ## Windows have square corners, as Hyprland draws them. libadwaita rounds
     ## a window by --window-radius; adw-gtk3 rounds the decoration, the window
@@ -132,6 +146,7 @@ destructive_bg_color $(color "${toml}" red)
 error_color $(color "${toml}" red)
 warning_color $(color "${toml}" yellow)
 success_color $(color "${toml}" green)"
+    [ "$(mode_of "$1")" = "$(wanted_mode "$1")" ] || pairs="$(grep '^accent_' <<< "${pairs}" || true)"
 
     for version in 4 3; do
         {
@@ -358,7 +373,7 @@ current_dir() {  # prints the current theme's folder, or fails with a message
 }
 
 gtk_mode() {  # $1: theme folder; sets dark or light for GTK, and through the portal for Firefox, Chromium and Qt
-    if [ "$(mode_of "$1")" = "light" ]; then
+    if [ "$(wanted_mode "$1")" = "light" ]; then
         gsettings set org.gnome.desktop.interface color-scheme prefer-light || true
         gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3 || true
     else
@@ -417,6 +432,10 @@ case "${1:-}" in
     fonts)
         fonts
         ;;
+    mode)
+        dir="$(current_dir)"
+        gtk_mode "${dir}"
+        ;;
     terminals)
         dir="$(current_dir)"
         terminals "${dir}"
@@ -433,7 +452,7 @@ case "${1:-}" in
         switch_to "${next}"
         ;;
     -*)
-        echo "Usage: niwaniwa-theme [<name> | next | apply | fonts | terminals]" >&2
+        echo "Usage: niwaniwa-theme [<name> | next | apply | fonts | mode | terminals]" >&2
         exit 2
         ;;
     *)
