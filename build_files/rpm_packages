@@ -31,6 +31,7 @@ fontawesome-fonts-all
 fuzzel
 fzf
 gnome-keyring
+gnupg2
 google-noto-emoji-fonts
 google-noto-sans-fonts
 grim
@@ -45,9 +46,12 @@ nautilus
 NetworkManager-tui
 NetworkManager-wifi
 nm-connection-editor
+openssh-clients
+openssh-server
 pam_yubico
 papirus-icon-theme
 pavucontrol
+pinentry-gnome3
 pipewire
 pipewire-alsa
 pipewire-pulseaudio

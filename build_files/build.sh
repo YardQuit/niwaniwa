@@ -392,11 +392,15 @@ pkg_install "${TUATARA_RPM:?no Tuatara RPM found}" "${CSVDT_RPM:?no csvdt RPM fo
 ## as pages; XeLaTeX and the LaTeX packages its Org export uses make PDFs;
 ## WeasyPrint draws a message as it looks for the outlook package. The kitty
 ## and caldav packages need kitty and secret-tool, already in the image.
+## enchant2 and hunspell-en (spelling and its dictionary) and xdg-utils
+## (opening a file in its own program) are named too, though Tuatara's
+## Recommends and the base bring them today. GnuPG and OpenSSH, which it also
+## uses, are in rpm_packages.
 ## xclip is left out: Niwaniwa is a Wayland desktop, so wl-clipboard serves.
 ## These add features rather than make Tuatara run, so a name a new Fedora
 ## drops is skipped, as in rpm_packages.
 pkg_install_optional \
-    libreoffice-calc libreoffice-impress libreoffice-writer weasyprint texlive-xetex \
+    libreoffice-calc libreoffice-impress libreoffice-writer weasyprint texlive-xetex enchant2 hunspell-en xdg-utils \
     'tex(amsmath.sty)' 'tex(amssymb.sty)' 'tex(booktabs.sty)' 'tex(capt-of.sty)' 'tex(etoc.sty)' \
     'tex(fancyhdr.sty)' 'tex(float.sty)' 'tex(fontspec.sty)' 'tex(fvextra.sty)' 'tex(geometry.sty)' \
     'tex(graphicx.sty)' 'tex(hyperref.sty)' 'tex(lastpage.sty)' 'tex(longtable.sty)' 'tex(multicol.sty)' \
