@@ -12,9 +12,10 @@
 # _ac and _battery, in seconds; 0 means never. lock_on says when the password
 # is asked for: as the screensaver ends ("screensaver", the default; as the
 # screens turn off when there is no screensaver), as the screens turn off
-# ("screen_off"), or "never"; suspending locks unless it is "never". The
-# screensaver is the shell's (Screensaver.qml). hypridle does the waiting:
-# this writes its configuration for the power source in use to
+# ("screen_off"), or "never"; suspending locks unless it is "never". While
+# stay_awake is true nothing happens when idle. The screensaver is the
+# shell's (Screensaver.qml). hypridle does the waiting: this writes its
+# configuration for the power source in use to
 # $XDG_RUNTIME_DIR/niwaniwa/hypridle.conf and starts it, and starts it again
 # when the computer is plugged in or unplugged, or on "reload".
 # niwaniwa-settings asks for the reload when one of these settings changes.
@@ -60,6 +61,9 @@ write_config() {  # $1: ac or battery
     screen="$(seconds "screen_off_$1")"
     suspend="$(seconds "suspend_$1")"
     lock_on="$(niwaniwa-settings get lock_on)"
+    if [ "$(niwaniwa-settings get stay_awake)" = true ]; then
+        saver=0 screen=0 suspend=0
+    fi
     ## The lock goes after the screensaver's end, or before the screens turn
     ## off.
     case "${lock_on}" in

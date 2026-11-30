@@ -58,7 +58,7 @@ case "${1:-}" in
                 > "${USER_FILE}.next"
             mv "${USER_FILE}.next" "${USER_FILE}.new"
             case "${key}" in
-                screensaver_*|screen_off_*|suspend_*|lock_on) idle=1 ;;
+                screensaver_*|screen_off_*|suspend_*|lock_on|stay_awake) idle=1 ;;
                 kb_*|repeat_*|pointer_*|mouse_*|touchpad_*|left_handed) input=1 ;;
             esac
         done

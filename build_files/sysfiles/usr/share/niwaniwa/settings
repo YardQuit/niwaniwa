@@ -27,6 +27,10 @@ suspend_battery=300
 # as the screens turn off when there is no screensaver), "screen_off" (as
 # the screens turn off), or "never". Suspending locks unless it is "never".
 lock_on=screensaver
+# Stay awake: true keeps the screensaver, the screens' turning off and
+# suspending from coming while idle, until it is false again. The power
+# menu on the bar switches it.
+stay_awake=false
 
 # The keyboard: layouts, comma-separated (us,no), their variants in the same
 # order (",dvorak"), and XKB options (grp:alt_shift_toggle,caps:escape).

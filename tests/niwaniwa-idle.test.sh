@@ -99,16 +99,25 @@ conf="$(config_after 4)"
 check_lacks "no screensaver" "${SAVER}" "${conf}"
 check_has "the password then comes when the screen turns off" "loginctl lock-session; hyprctl dispatch" "${conf}"
 
+echo "stay awake"
+niwaniwa-settings set stay_awake true
+conf="$(config_after 5)"
+check_lacks "nothing happens when idle" "listener" "${conf}"
+check_has "suspending still locks" "before_sleep_cmd = loginctl lock-session" "${conf}"
+niwaniwa-settings set stay_awake false
+conf="$(config_after 6)"
+check_has "the idle times come back" "listener" "${conf}"
+
 echo "a changed setting"
 niwaniwa-settings set suspend_ac 1800
-conf="$(config_after 5)"
+conf="$(config_after 7)"
 check_has "reload brings in the new suspend time" "timeout = 1800" "${conf}"
 check_has "and suspends then" "on-timeout = systemctl suspend" "${conf}"
 
 echo "unplugged"
 echo 0 > "${WORK}/supply/AC/online"
 echo "change power_supply" >&"${feed}"
-conf="$(config_after 6)"
+conf="$(config_after 8)"
 check_has "the battery's screensaver time" "timeout = 120" "${conf}"
 check_has "the battery's screen time" "timeout = 180" "${conf}"
 check_has "the battery's suspend time" "timeout = 300" "${conf}"
@@ -118,7 +127,7 @@ echo "never"
 niwaniwa-settings set screen_off_battery 0
 niwaniwa-settings set suspend_battery x
 niwaniwa-settings set screensaver_battery 0
-conf="$(config_after 9)"
+conf="$(config_after 11)"
 check_lacks "0 and a non-number mean never" "listener" "${conf}"
 
 echo "stopping"
