@@ -194,6 +194,7 @@ QuickShell like the bar and in the same colours. Its panels:
 | Panel | What it changes |
 | --- | --- |
 | Appearance | The theme and whether applications are dark or light, the wallpaper among the theme's backgrounds and your pictures in `~/Pictures/Wallpapers`, and the fonts: the system's (the shell, Settings, the launcher and, once chosen, GTK applications), the top bar's and the terminals', each a family and a size. |
+| Windows | The gaps between windows and at the screen's edges (none by default), the border's width, rounded corners and their radius, shadow and blur, and whether windows animate and for how long. |
 | Top bar | Which items the bar shows, on which side and in what order: workspaces, layout, window title, tray, network, Bluetooth, volume, battery, clock, power menu and each installed applet. |
 | Displays | Where the screens stand, dragged in a map of them that snaps to their edges, and each screen's resolution, scale, orientation (turned and flipped) and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. |
 | Sound | Output and input devices, their volume and mute, and each playing application's volume. |
@@ -232,12 +233,16 @@ changes one. The bar follows a change at once.
 | `pointer_acceleration`, `left_handed` | `true`, `false` | |
 | `mouse_natural_scroll`, `touchpad_natural_scroll` | `false`, `true` | |
 | `touchpad_tap_to_click`, `touchpad_disable_while_typing` | `true`, `true` | |
+| `window_gaps_in`, `window_gaps_out` | `0`, `0` | Pixels between windows and around them at the screen's edges. |
+| `window_border`, `window_rounding` | `2`, `0` | The border's width and the corners' radius in pixels; `0` rounding is square. |
+| `window_animations`, `window_animation_ms` | `true`, `400` | Whether windows animate, and for how many milliseconds. |
+| `window_blur`, `window_shadow` | `true`, `true` | Blur behind see-through windows; shadows. |
 | `terminal_font`, `terminal_font_size` | (empty) | The terminals' font and size in points; empty is each terminal's own. |
 
-The keyboard, mouse and touchpad settings are read by `niwaniwa.lua`, and
-`niwaniwa-settings set` reloads Hyprland when one changes; lines of your own
-in `~/.config/hypr/hyprland.lua` still win. `niwaniwa-settings set` takes
-several key and value pairs at once.
+The keyboard, mouse, touchpad and window settings are read by
+`niwaniwa.lua`, and `niwaniwa-settings set` reloads Hyprland when one
+changes; lines of your own in `~/.config/hypr/hyprland.lua` still win.
+`niwaniwa-settings set` takes several key and value pairs at once.
 
 The idle times are carried out by `niwaniwa-idle`, started with the
 session, which runs hypridle with the times for the power source in use

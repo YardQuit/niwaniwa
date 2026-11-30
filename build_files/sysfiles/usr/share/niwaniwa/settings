@@ -47,6 +47,20 @@ bar_font_size=
 terminal_font=
 terminal_font_size=
 
+# Windows: the gaps between windows and around them at the screen's edges,
+# the border's width and the corners' radius, in pixels (0 for square), and
+# whether windows animate and how long that takes in milliseconds, whether a
+# see-through window blurs what is behind it, and whether windows cast a
+# shadow. Settings > Windows writes these.
+window_gaps_in=0
+window_gaps_out=0
+window_border=2
+window_rounding=0
+window_animations=true
+window_animation_ms=400
+window_blur=true
+window_shadow=true
+
 # Stay awake: true keeps the screensaver, the screens' turning off and
 # suspending from coming while idle, until it is false again. The power
 # menu on the bar switches it.

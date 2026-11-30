@@ -21,62 +21,13 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" 
 
 -- The screens as set in Settings > Displays, one hl.monitor line per screen.
 local config_home = os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")
-local monitors_file = config_home .. "/niwaniwa/monitors.lua"
-local monitors = io.open(monitors_file, "r")
-if monitors then
-    monitors:close()
-    dofile(monitors_file)
-end
+-- NIWANIWA_DATA_DIR replaces /usr/share/niwaniwa, for the tests.
+local data_dir = os.getenv("NIWANIWA_DATA_DIR") or "/usr/share/niwaniwa"
 
-hl.env("XCURSOR_SIZE", "24")
-hl.env("HYPRCURSOR_SIZE", "24")
-hl.env("GDK_BACKEND", "wayland,x11,*")
-hl.env("QT_QPA_PLATFORM", "wayland;xcb")
--- Qt asks the desktop portal for file dialogs and for dark or light, so
--- Settings' file chooser is the GTK one and follows the mode.
-hl.env("QT_QPA_PLATFORMTHEME", "xdgdesktopportal")
-hl.env("MOZ_ENABLE_WAYLAND", "1")
-hl.env("ELECTRON_OZONE_PLATFORM_HINT", "wayland")
-hl.env("XDG_SESSION_TYPE", "wayland")
-hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
-hl.env("XDG_SESSION_DESKTOP", "Hyprland")
-
-------------------------------------------------------------------------------
--- Look and feel
-------------------------------------------------------------------------------
-
-hl.config({
-    general = {
-        gaps_in = 5,
-        gaps_out = 10,
-        border_size = 2,
-        col = {
-            active_border = "rgba(7aa2f7ee)",
-            inactive_border = "rgba(414868aa)",
-        },
-        resize_on_border = true,
-        layout = "dwindle",
-    },
-    decoration = {
-        rounding = 0,
-        shadow = { enabled = true, range = 4, render_power = 3, color = 0xee1a1a1a },
-        blur = { enabled = true, size = 3, passes = 1 },
-    },
-    animations = { enabled = true },
-    dwindle = { preserve_split = true },
-    scrolling = { fullscreen_on_one_column = true },
-    misc = { force_default_wallpaper = 0, disable_hyprland_logo = true },
-    input = { follow_mouse = 1 },
-})
-
-------------------------------------------------------------------------------
--- Keyboard, mouse and touchpad, as set in Settings (niwaniwa-settings)
-------------------------------------------------------------------------------
-
--- The settings: the image's defaults, then the account's own, where a key
--- wins. "key=value" lines, as niwaniwa-settings reads them.
+-- The settings (niwaniwa-settings): "key=value" lines, the image's defaults
+-- in /usr/share/niwaniwa/settings, then the account's own, where a key wins.
 local settings = {}
-for _, path in ipairs({ "/usr/share/niwaniwa/settings", config_home .. "/niwaniwa/settings" }) do
+for _, path in ipairs({ data_dir .. "/settings", config_home .. "/niwaniwa/settings" }) do
     local file = io.open(path, "r")
     if file then
         for line in file:lines() do
@@ -98,9 +49,69 @@ end
 local function number(key, default)
     return tonumber(settings[key] or "") or default
 end
+local monitors_file = config_home .. "/niwaniwa/monitors.lua"
+local monitors = io.open(monitors_file, "r")
+if monitors then
+    monitors:close()
+    dofile(monitors_file)
+end
+
+hl.env("XCURSOR_SIZE", "24")
+hl.env("HYPRCURSOR_SIZE", "24")
+hl.env("GDK_BACKEND", "wayland,x11,*")
+hl.env("QT_QPA_PLATFORM", "wayland;xcb")
+-- Qt asks the desktop portal for file dialogs and for dark or light, so
+-- Settings' file chooser is the GTK one and follows the mode.
+hl.env("QT_QPA_PLATFORMTHEME", "xdgdesktopportal")
+hl.env("MOZ_ENABLE_WAYLAND", "1")
+hl.env("ELECTRON_OZONE_PLATFORM_HINT", "wayland")
+hl.env("XDG_SESSION_TYPE", "wayland")
+hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
+hl.env("XDG_SESSION_DESKTOP", "Hyprland")
+
+------------------------------------------------------------------------------
+-- Look and feel; the window_* settings come from Settings > Windows
+------------------------------------------------------------------------------
+
+hl.config({
+    general = {
+        gaps_in = number("window_gaps_in", 0),
+        gaps_out = number("window_gaps_out", 0),
+        border_size = number("window_border", 2),
+        col = {
+            active_border = "rgba(7aa2f7ee)",
+            inactive_border = "rgba(414868aa)",
+        },
+        resize_on_border = true,
+        layout = "dwindle",
+    },
+    decoration = {
+        rounding = number("window_rounding", 0),
+        shadow = { enabled = flag("window_shadow", true), range = 4, render_power = 3, color = 0xee1a1a1a },
+        blur = { enabled = flag("window_blur", true), size = 3, passes = 1 },
+    },
+    animations = { enabled = flag("window_animations", true) },
+    dwindle = { preserve_split = true },
+    scrolling = { fullscreen_on_one_column = true },
+    misc = { force_default_wallpaper = 0, disable_hyprland_logo = true },
+    input = { follow_mouse = 1 },
+})
+
+-- Every animation takes window_animation_ms; Hyprland counts in tenths of
+-- a second, and the other animations inherit "global".
+hl.animation({
+    leaf = "global",
+    enabled = true,
+    speed = math.max(0.1, number("window_animation_ms", 400) / 100),
+    bezier = "default",
+})
+
+------------------------------------------------------------------------------
+-- Keyboard, mouse and touchpad, as set in Settings (niwaniwa-settings)
+------------------------------------------------------------------------------
 
 -- No layout of the account's own means the computer's (system-keyboard.lua).
-local keyboard = dofile("/usr/share/niwaniwa/hypr/system-keyboard.lua")
+local keyboard = dofile(data_dir .. "/hypr/system-keyboard.lua")
 local own_layout = (settings.kb_layout or "") ~= ""
 
 hl.config({
@@ -142,28 +153,9 @@ end
 --
 -- The "theme" setting names a folder in Omarchy's theme format (see
 -- niwaniwa-theme). Its hyprland.lua sets the border colours above over again.
--- Settings are "key=value" lines: the defaults in /usr/share/niwaniwa/settings,
--- then the account's own ~/.config/niwaniwa/settings, where a key wins.
 
-local function read_settings()
-    local settings = {}
-    for _, path in ipairs({ "/usr/share/niwaniwa/settings", config_home .. "/niwaniwa/settings" }) do
-        local file = io.open(path, "r")
-        if file then
-            for line in file:lines() do
-                local key, value = line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
-                if key then
-                    settings[key] = value
-                end
-            end
-            file:close()
-        end
-    end
-    return settings
-end
-
-local theme = read_settings().theme or "ao"
-for _, dir in ipairs({ config_home .. "/niwaniwa/themes/" .. theme, "/usr/share/niwaniwa/themes/" .. theme }) do
+local theme = settings.theme or "ao"
+for _, dir in ipairs({ config_home .. "/niwaniwa/themes/" .. theme, data_dir .. "/themes/" .. theme }) do
     local file = io.open(dir .. "/hyprland.lua", "r")
     if file then
         file:close()

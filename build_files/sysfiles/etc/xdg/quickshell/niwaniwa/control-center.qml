@@ -23,6 +23,7 @@ ShellRoot {
     readonly property var panels: [
         { id: "appearance", name: "Appearance", icon: "\u{f03d8}", source: "controlcenter/AppearancePanel.qml" },
         { id: "topbar", name: "Top bar", icon: "\u{f1513}", source: "controlcenter/TopBarPanel.qml" },
+        { id: "windows", name: "Windows", icon: "\u{f05af}", source: "controlcenter/WindowsPanel.qml" },
         { id: "displays", name: "Displays", icon: "\u{f0379}", source: "controlcenter/DisplaysPanel.qml" },
         { id: "sound", name: "Sound", icon: "\u{f057e}", source: "controlcenter/SoundPanel.qml" },
         { id: "power", name: "Power", icon: "\u{f0079}", source: "controlcenter/PowerPanel.qml" },

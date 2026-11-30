@@ -16,14 +16,6 @@ Panel {
 
     property bool hasTouchpad: false
 
-    // A true/false setting as a switch.
-    component SettingSwitch: Switch {
-        required property string key
-        property bool defaultValue: false
-        checked: (Settings.values[key] ?? String(defaultValue)) === "true"
-        onToggled: Settings.save({ [key]: checked })
-    }
-
     Process {
         running: true
         command: ["hyprctl", "devices", "-j"]

@@ -63,6 +63,14 @@ touchpad_drag_lock=true
 mouse_natural_scroll=true
 left_handed=true
 touchpad_tap_to_click=false
+window_gaps_in=4
+window_gaps_out=8
+window_border=1
+window_rounding=10
+window_animations=false
+window_animation_ms=250
+window_blur=false
+window_shadow=false
 SETTINGS
 cat > "${WORK}/home/.config/niwaniwa/monitors.lua" <<'LUA'
 hl.monitor({ output = "Virtual-1", mode = "preferred", position = "auto", scale = 1, transform = 0 })

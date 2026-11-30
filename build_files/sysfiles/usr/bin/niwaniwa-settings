@@ -13,8 +13,8 @@
 # own ~/.config/niwaniwa/settings, where a key wins over the default. Both are
 # "key=value" lines. The bar notices a change at once; the theme is applied
 # by niwaniwa-theme, the idle times and locking by niwaniwa-idle, which is
-# told here, the keyboard, mouse and touchpad by niwaniwa.lua, reloaded
-# here, the font and the dark or light mode of GTK applications by
+# told here, the keyboard, mouse, touchpad and windows by niwaniwa.lua,
+# reloaded here, the font and the dark or light mode of GTK applications by
 # niwaniwa-theme fonts and niwaniwa-theme mode, and the terminal font by
 # niwaniwa-theme terminals.
 set -euo pipefail
@@ -64,7 +64,7 @@ case "${1:-}" in
             mv "${USER_FILE}.next" "${USER_FILE}.new"
             case "${key}" in
                 screensaver_*|screen_off_*|suspend_*|lock_on|stay_awake) idle=1 ;;
-                kb_*|repeat_*|pointer_*|mouse_*|touchpad_*|left_handed) input=1 ;;
+                kb_*|repeat_*|pointer_*|mouse_*|touchpad_*|left_handed|window_*) input=1 ;;
                 font|font_size) fonts=1 ;;
                 mode) mode=1 ;;
                 terminal_font|terminal_font_size) terminals=1 ;;
@@ -74,7 +74,8 @@ case "${1:-}" in
         ## The shell watches the file too, but may have started before it existed.
         qs -c niwaniwa ipc call settings reload >/dev/null 2>&1 || true
         [ "${idle}" = 0 ] || niwaniwa-idle reload 2>/dev/null || true
-        ## Hyprland reads the input settings when its configuration loads.
+        ## Hyprland reads the input and window settings when its configuration
+        ## loads.
         [ "${input}" = 0 ] || hyprctl reload >/dev/null 2>&1 || true
         ## GTK takes its font from gsettings; the shell reads the setting itself.
         [ "${fonts}" = 0 ] || niwaniwa-theme fonts 2>/dev/null || true
