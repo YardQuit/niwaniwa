@@ -136,12 +136,12 @@ check_sides() {  # $1: description, $2: expected, then qml_output's further opti
     if [ "${got}" = "${expected}" ]; then ok "${name}"; else fail "${name}"; echo "        got: ${got}"; fi
 }
 check_sides "the defaults, with no applet folder adding anything" \
-    "workspaces,layout | title | tray,network,bluetooth,volume,battery,clock,power"
+    "workspaces,layout | title | tray,network,bluetooth,volume,battery,clock,notifications,power"
 check_sides "the account's order and hidden items; unnamed parts go to their side's end" \
-    "clock,workspaces,layout | title | tray,network,bluetooth,battery,power" \
+    "clock,workspaces,layout | title | tray,network,bluetooth,battery,notifications,power" \
     -v "${WORK}/config:/tmp/.config/niwaniwa:ro,Z"
 check_sides "an applet named nowhere comes first on the right" \
-    "workspaces,layout | title | applet:demo,tray,network,bluetooth,volume,battery,clock,power" \
+    "workspaces,layout | title | applet:demo,tray,network,bluetooth,volume,battery,clock,notifications,power" \
     -v "${WORK}/applets:/tmp/.local/share/quickshell/bar-applets:ro,Z"
 
 echo "displays arrangement"
@@ -194,6 +194,15 @@ sed -i -e 's/^        PanelWindow {/        FloatingWindow {/' -e '/anchors { to
     -e 's/^    property bool active: false/    property bool active: true/' "${WORK}/bar/Screensaver.qml"
 printf 'import Quickshell\nShellRoot { Screensaver {} }\n' > "${WORK}/bar/screensaver-only.qml"
 check_clean "the screensaver loads" "${WORK}/bar" screensaver-only.qml
+
+echo "notifications"
+# The toasts as a FloatingWindow, beside the list under the bell. There is
+# no session bus in the container, so the service only says it cannot start.
+sed -i -e 's/^PanelWindow {/FloatingWindow {/' -e '/anchors { top: true; right: true }/d' \
+    -e '/margins { top: 8; right: 8 }/d' -e '/exclusionMode:/d' -e '/WlrLayershell/d' "${WORK}/bar/Toasts.qml"
+printf 'import Quickshell\nShellRoot { Toasts {}\n FloatingWindow { NotificationCenter {} } }\n' \
+    > "${WORK}/bar/notifications-only.qml"
+check_clean "the toasts and the notification list load" "${WORK}/bar" notifications-only.qml
 
 echo "login screen"
 sed -i 's/^        PanelWindow {/        FloatingWindow {/; /anchors { top: true; bottom: true/d; /exclusionMode:/d; /WlrLayershell/d' \

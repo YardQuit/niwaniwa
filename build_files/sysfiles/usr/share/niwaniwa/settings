@@ -42,6 +42,10 @@ bar_font_size=
 # menu on the bar switches it.
 stay_awake=false
 
+# Do not disturb: true keeps notifications from popping up (urgent ones
+# still do); they still go to the list under the bell on the bar.
+do_not_disturb=false
+
 # The keyboard: layouts, comma-separated (us,no), their variants in the same
 # order (",dvorak"), and XKB options (grp:alt_shift_toggle,caps:escape).
 # An empty kb_layout means the computer's layout, set at installation.
@@ -67,11 +71,11 @@ touchpad_drag_lock=false
 
 # The top bar: the items on each side, in order, and the items turned off,
 # all comma-separated. The items are workspaces, layout, title, tray,
-# network, bluetooth, volume, battery, clock, power (the menu to log out,
-# suspend or shut down), and applet:<id> for an applet in
+# network, bluetooth, volume, battery, clock, notifications, power (the menu
+# to log out, suspend or shut down), and applet:<id> for an applet in
 # /usr/share/quickshell/bar-applets/. An applet named nowhere comes first on
 # the right. Settings' Top bar panel writes these.
 bar_left=workspaces,layout
 bar_center=title
-bar_right=tray,network,bluetooth,volume,battery,clock,power
+bar_right=tray,network,bluetooth,volume,battery,clock,notifications,power
 bar_hidden=

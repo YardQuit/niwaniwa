@@ -1,7 +1,7 @@
 // The top bar, in the manner of a terminal's status line: by default the
 // workspaces and the active workspace's layout on the left, the window title
 // in the middle, and applets, tray, network, Bluetooth, volume, battery,
-// clock and the power menu on the right. Which items show, where and in
+// clock, notifications and the power menu on the right. Which items show, where and in
 // what order is set in Settings (see BarLayout.qml).
 //
 // Network, Bluetooth, volume and battery are icons, like Omarchy's, each
@@ -86,6 +86,7 @@ PanelWindow {
         volume: volume,
         battery: battery,
         clock: clock,
+        notifications: notifications,
         power: power,
     })
 
@@ -329,8 +330,26 @@ PanelWindow {
         }
     }
 
-    // "⏻", opening a menu to log out, suspend or shut down. Suspending locks
-    // the screen first when Settings > Power asks for the password.
+    // The bell: crossed out while do not disturb is on, with a dot when
+    // notifications are kept. A click opens their list under it; the right
+    // button turns do not disturb on or off.
+    Component {
+        id: notifications
+
+        BarPanelButton {
+            panel: ""
+            content: Component { NotificationCenter {} }
+            barScreen: bar.screen
+            text: Notifications.doNotDisturb ? "\u{f009b}" : Notifications.list.length > 0 ? "\u{f116b}" : "\u{f009a}"
+            tint: Notifications.doNotDisturb ? Theme.muted : Theme.foreground
+            onRightClicked: Notifications.setDoNotDisturb(!Notifications.doNotDisturb)
+        }
+    }
+
+    // "⏻", opening a menu with the stay awake and do not disturb switches,
+    // then log out, suspend and shut down. A cup stands before it while the
+    // computer stays awake. Suspending locks the screen first when Settings >
+    // Power asks for the password.
     Component {
         id: power
 
@@ -338,8 +357,9 @@ PanelWindow {
             id: button
             property bool open: false
             property real rightEdge: 0
+            readonly property bool awake: Settings.values.stay_awake === "true"
 
-            text: "⏻"
+            text: (awake ? "\u{f0176} " : "") + "⏻"
             font.pixelSize: Theme.barFontSize + 2
             color: open || area.containsMouse ? Theme.accent : Theme.muted
 
@@ -363,7 +383,13 @@ PanelWindow {
 
                     Column {
                         Repeater {
+                            // A switch shows its state and stays open when
+                            // clicked; a command closes the menu.
                             model: [
+                                { label: "stay awake", on: button.awake,
+                                  toggle: () => Settings.save({ stay_awake: !button.awake }) },
+                                { label: "do not disturb", on: Notifications.doNotDisturb,
+                                  toggle: () => Notifications.setDoNotDisturb(!Notifications.doNotDisturb) },
                                 { label: "log out", command: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
                                 { label: "suspend", command: ["systemctl", "suspend"] },
                                 { label: "shut down", command: ["systemctl", "poweroff"] },
@@ -372,13 +398,14 @@ PanelWindow {
                             Rectangle {
                                 id: entry
                                 required property var modelData
-                                width: 150
+                                width: 200
                                 height: Theme.barHeight
                                 color: entryArea.containsMouse ? Theme.accent : "transparent"
 
                                 Label {
                                     anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
-                                    text: entry.modelData.label
+                                    text: entry.modelData.toggle ? (entry.modelData.on ? "[on ] " : "[off] ") + entry.modelData.label
+                                        : entry.modelData.label
                                     font.bold: entryArea.containsMouse
                                     color: entryArea.containsMouse ? Theme.background : Theme.foreground
                                 }
@@ -388,6 +415,10 @@ PanelWindow {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     onClicked: {
+                                        if (entry.modelData.toggle) {
+                                            entry.modelData.toggle();
+                                            return;
+                                        }
                                         button.open = false;
                                         Quickshell.execDetached(entry.modelData.command);
                                     }

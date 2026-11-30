@@ -89,7 +89,7 @@ that you can delete:
   ignores the lid when the laptop is docked or on mains power, so you can keep
   working on an external screen. On battery, closing the lid still suspends.
 - **A desktop package set** in `build_files/rpm_packages` - kitty, fuzzel (a
-  spare launcher), Nautilus, pavucontrol, Firefox, Chromium, mako, PipeWire, Cascadia Mono
+  spare launcher), Nautilus, pavucontrol, Firefox, Chromium, PipeWire, Cascadia Mono
   NF as the monospace font, icon themes, plus command line tools such as
   `bat`, `btop`, `distrobox`, `fastfetch`, `fzf`, `ripgrep`, `tmux` and
   `zoxide` - all in one flat alphabetical list.
@@ -157,9 +157,10 @@ popup under it; what is chosen is shown reversed.
 | File | Purpose |
 | --- | --- |
 | `shell.qml` | Puts a bar on every screen. |
-| `Bar.qml` | The top bar: by default workspaces and the active workspace's layout on the left, the window title in the middle, installed applets, tray, network, Bluetooth, volume, battery, clock and the power menu (log out, suspend, shut down) on the right. Network, Bluetooth, volume and battery open their Settings panel under them (`BarPanelButton.qml`, `BarPopup.qml`). |
+| `Bar.qml` | The top bar: by default workspaces and the active workspace's layout on the left, the window title in the middle, installed applets, tray, network, Bluetooth, volume, battery, clock, notifications (a bell opening their list, with do not disturb) and the power menu (stay awake, do not disturb, log out, suspend, shut down) on the right. Network, Bluetooth, volume and battery open their Settings panel under them (`BarPanelButton.qml`, `BarPopup.qml`). |
 | `BarLayout.qml` | Which items the bar shows, on which side and in what order, from the `bar_*` settings (Settings' Top bar panel), and the applets installed; see [Bar applets](#bar-applets). |
 | `Launcher.qml` | The application launcher on `Super+Space`: type to search the installed applications, Enter starts one. Those you start most often come first among equal matches; the counts are in `~/.local/state/niwaniwa/launcher-history`. |
+| `Notifications.qml` | The session's notification service: new notifications pop up in the top right corner (`Toasts.qml`), and every one is kept in the list under the bell (`NotificationCenter.qml`) until dismissed. Do not disturb (the `do_not_disturb` setting) lets only urgent ones pop up. |
 | `Theme.qml` | Colours, font and sizes shared by the bar, the applets, the login screen and Settings, read from the current theme. |
 | `tui/` | Settings' controls drawn in the manner of a terminal: `[ Apply ]` buttons, `[x]` check boxes, `[on ]` switches, block sliders. A file that imports `tui` after `QtQuick.Controls.Basic` gets them in place of Basic's. |
 | `Settings.qml` | The settings the shell reads; see "Settings and themes" below. |

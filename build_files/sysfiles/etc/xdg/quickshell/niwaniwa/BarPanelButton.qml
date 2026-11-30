@@ -11,8 +11,9 @@ import "tui"
 Text {
     id: button
 
-    // The Settings panel: its id (as niwaniwa-control-center takes it) and
-    // the panel itself, and the screen of the bar.
+    // The Settings panel: its id (as niwaniwa-control-center takes it, or ""
+    // for a popup with no Settings panel behind it) and the panel itself,
+    // and the screen of the bar.
     required property string panel
     required property Component content
     required property var barScreen
@@ -71,10 +72,12 @@ Text {
                         }
                         Rectangle {
                             Layout.fillWidth: true
+                            visible: button.panel !== ""
                             implicitHeight: 1
                             color: Theme.line
                         }
                         Button {
+                            visible: button.panel !== ""
                             Layout.alignment: Qt.AlignRight
                             Layout.margins: 6
                             text: "Settings"
