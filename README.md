@@ -779,8 +779,12 @@ user in `wheel`, and the script refuses to build while it says that - a disk
 image built from it unedited would have a sudo login whose password is written
 down in a public repository. Replace it with an SSH key (best), a hash from
 `openssl passwd -6` (so the repository never holds the real password), or a
-different password if the image never leaves your machine. The ISO is
-unaffected: there Anaconda asks for a user at install time.
+different password if the image never leaves your machine. To keep the
+account out of the repository altogether, copy `disk.toml` somewhere else,
+set the account there, and name the copy with `DISK_CONFIG`:
+`DISK_CONFIG=~/vm-disk.toml ./scripts/build-disk.sh qcow2`. The same guard
+applies to it. The ISO is unaffected: there Anaconda asks for a user at
+install time.
 
 ## Checks
 

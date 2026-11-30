@@ -138,6 +138,17 @@ check "quoted in a comment does not count"       "$(guard_fired "${T}" qcow2)" "
 
 
 echo
+echo "A config of your own"
+T="$(tree own)"
+sed 's|^password = "changeme"|password = "mine"|' "${T}/${CONFIG}" > "${WORK}/own.toml"
+check "DISK_CONFIG names a configured file"      "$(DISK_CONFIG="${WORK}/own.toml" guard_fired "${T}" qcow2)" "no"
+cp "${T}/${CONFIG}" "${WORK}/placeholder.toml"
+sed -i 's|^password = "changeme"|password = "mine"|' "${T}/${CONFIG}"
+check "a DISK_CONFIG with the placeholder is refused too" \
+    "$(DISK_CONFIG="${WORK}/placeholder.toml" guard_fired "${T}" qcow2)" "yes"
+
+
+echo
 echo "The ISO never reads this file"
 # iso.toml has no user block: Anaconda asks at install time.
 T="$(tree iso)"

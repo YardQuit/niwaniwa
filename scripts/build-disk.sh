@@ -8,6 +8,12 @@
 #   ./scripts/build-disk.sh qcow2              # VM disk instead
 #   ./scripts/build-disk.sh iso niwaniwa v2     # a specific image and tag
 #   ./scripts/build-disk.sh --check qcow2      # check the config, build nothing
+#   DISK_CONFIG=my-disk.toml ./scripts/build-disk.sh qcow2
+#                                              # a disk config of your own
+#
+# DISK_CONFIG names a disk config kept outside the repository, so a VM's
+# password or SSH key never has to be written into disk_config/disk.toml. It
+# applies to disk images only; the ISO always takes disk_config/iso.toml.
 #
 # The tag picks which local image goes onto the ISO. What the installed machine
 # upgrades from afterwards is set by the kickstart in disk_config/iso.toml, and
@@ -43,7 +49,9 @@ cd "$(dirname "$0")/.."
 if [ "${DISK_TYPE}" = "iso" ]; then
     CONFIG="disk_config/iso.toml"
 else
-    CONFIG="disk_config/disk.toml"
+    CONFIG="${DISK_CONFIG:-disk_config/disk.toml}"
+    [ -f "${CONFIG}" ] || { echo "Error: no disk config ${CONFIG}" >&2; exit 1; }
+    CONFIG="$(realpath "${CONFIG}")"
 fi
 
 # disk.toml ships a placeholder password on an account that is in wheel. Build
@@ -54,7 +62,7 @@ fi
 # quote "changeme" while explaining what the placeholder is, so an unanchored
 # match finds those as well - and then this refuses on every run, including
 # long after the password has been set properly.
-if [ "${CONFIG}" = "disk_config/disk.toml" ] \
+if [ "${DISK_TYPE}" != "iso" ] \
    && grep -qE '^[[:space:]]*password[[:space:]]*=[[:space:]]*"changeme"' "${CONFIG}"; then
     echo "Error: ${CONFIG} still has the placeholder password \"changeme\"." >&2
     echo >&2
@@ -103,7 +111,7 @@ echo "Building ${DISK_TYPE} from ${IMAGE} ..."
 sudo podman run --rm --privileged \
     --pull=newer \
     --security-opt label=type:unconfined_t \
-    --volume "${PWD}/${CONFIG}:/config.toml:ro" \
+    --volume "$(realpath "${CONFIG}"):/config.toml:ro" \
     --volume "${PWD}/output:/output" \
     --volume /var/lib/containers/storage:/var/lib/containers/storage \
     "${BUILDER_IMAGE}" \
