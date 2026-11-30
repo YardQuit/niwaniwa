@@ -4,10 +4,9 @@
 // clock and the power menu on the right. Which items show, where and in
 // what order is set in Settings (see BarLayout.qml).
 //
-// Network, volume and battery are icons, like Omarchy's, each opening its
-// Settings panel under it; Bluetooth is a short muted name and a value,
-// "bt 2". The focused workspace is reversed, and the time is bold and a
-// little larger.
+// Network, Bluetooth, volume and battery are icons, like Omarchy's, each
+// opening its Settings panel under it. The focused workspace is reversed,
+// and the time is bold and a little larger.
 
 import QtQuick
 import QtQuick.Layouts
@@ -37,34 +36,6 @@ PanelWindow {
         font.family: Theme.font
         font.pixelSize: Theme.fontSize
         verticalAlignment: Text.AlignVCenter
-    }
-
-    // A reading: a short name in the muted colour, then its value. The Row
-    // sits inside an item so that a reading can hold a MouseArea filling it.
-    component Reading: Item {
-        id: reading
-        property string name
-        property string value
-        property color valueColor: Theme.foreground
-        property bool strong: false
-
-        implicitWidth: pair.implicitWidth
-        implicitHeight: pair.implicitHeight
-
-        Row {
-            id: pair
-            spacing: 6
-
-            Label {
-                text: reading.name
-                color: Theme.muted
-            }
-            Label {
-                text: reading.value
-                color: reading.valueColor
-                font.bold: reading.strong
-            }
-        }
     }
 
     // One side's items, in the order BarLayout gives. An inline component
@@ -268,23 +239,22 @@ PanelWindow {
         }
     }
 
-    // The number of devices connected, "on", or "off". A click opens the
-    // Bluetooth panel of Settings.
+    // Bluetooth as one icon: off (grey), on, or connected to a device. A
+    // click opens the Bluetooth panel under it; the right button turns
+    // Bluetooth on or off. Hidden without an adapter.
     Component {
         id: bluetooth
 
-        Reading {
+        BarPanelButton {
             readonly property var adapter: Bluetooth.defaultAdapter
-            readonly property int connected: adapter ? adapter.devices.values.filter(d => d.connected).length : 0
+            readonly property bool connected: adapter ? adapter.devices.values.some(d => d.connected) : false
             readonly property bool present: adapter !== null
-            name: "bt"
-            value: !adapter?.enabled ? "off" : connected > 0 ? String(connected) : "on"
-            valueColor: connected > 0 ? Theme.foreground : Theme.muted
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: Quickshell.execDetached(["niwaniwa-control-center", "bluetooth"])
-            }
+            panel: "bluetooth"
+            content: Component { BluetoothPanel {} }
+            barScreen: bar.screen
+            text: !adapter?.enabled ? "\u{f00b2}" : connected ? "\u{f00b1}" : "\u{f00af}"
+            tint: adapter?.enabled ? Theme.foreground : Theme.muted
+            onRightClicked: if (adapter) adapter.enabled = !adapter.enabled
         }
     }
 
