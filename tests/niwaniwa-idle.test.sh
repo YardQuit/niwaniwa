@@ -70,22 +70,46 @@ niwaniwa-idle &
 DAEMON=$!
 exec {feed}> "${WORK}/events"
 
+SAVER="qs -c niwaniwa ipc call screensaver"
+
 echo "on AC"
 conf="$(config_after 1)"
+check_has "the screensaver starts after the AC time" "timeout = 300" "${conf}"
+check_has "the screensaver is started" "on-timeout = ${SAVER} start" "${conf}"
+check_has "ending it asks for the password, by default" "on-resume = ${SAVER} stop; loginctl lock-session" "${conf}"
 check_has "the screen turns off after the AC time" "timeout = 600" "${conf}"
-check_has "turning off locks first" "loginctl lock-session; hyprctl dispatch" "${conf}"
+check_lacks "turning the screen off does not lock again" "loginctl lock-session; hyprctl dispatch" "${conf}"
+check_has "suspending locks" "before_sleep_cmd = loginctl lock-session" "${conf}"
 check_lacks "no suspend on AC by default" "systemctl suspend" "${conf}"
+
+echo "the password when the screen turns off"
+niwaniwa-settings set lock_on screen_off
+conf="$(config_after 2)"
+check_has "turning off locks first" "loginctl lock-session; hyprctl dispatch" "${conf}"
+check_lacks "the screensaver ends without the password" "${SAVER} stop; loginctl" "${conf}"
+
+echo "never the password"
+niwaniwa-settings set lock_on never
+conf="$(config_after 3)"
+check_lacks "nothing locks, suspending neither" "lock-session" "${conf}"
+
+echo "no screensaver"
+niwaniwa-settings set screensaver_ac 0 lock_on screensaver
+conf="$(config_after 4)"
+check_lacks "no screensaver" "${SAVER}" "${conf}"
+check_has "the password then comes when the screen turns off" "loginctl lock-session; hyprctl dispatch" "${conf}"
 
 echo "a changed setting"
 niwaniwa-settings set suspend_ac 1800
-conf="$(config_after 2)"
+conf="$(config_after 5)"
 check_has "reload brings in the new suspend time" "timeout = 1800" "${conf}"
 check_has "and suspends then" "on-timeout = systemctl suspend" "${conf}"
 
 echo "unplugged"
 echo 0 > "${WORK}/supply/AC/online"
 echo "change power_supply" >&"${feed}"
-conf="$(config_after 3)"
+conf="$(config_after 6)"
+check_has "the battery's screensaver time" "timeout = 120" "${conf}"
 check_has "the battery's screen time" "timeout = 180" "${conf}"
 check_has "the battery's suspend time" "timeout = 300" "${conf}"
 check_has "the configuration names its source" '"battery"' "${conf}"
@@ -93,7 +117,8 @@ check_has "the configuration names its source" '"battery"' "${conf}"
 echo "never"
 niwaniwa-settings set screen_off_battery 0
 niwaniwa-settings set suspend_battery x
-conf="$(config_after 5)"
+niwaniwa-settings set screensaver_battery 0
+conf="$(config_after 9)"
 check_lacks "0 and a non-number mean never" "listener" "${conf}"
 
 echo "stopping"

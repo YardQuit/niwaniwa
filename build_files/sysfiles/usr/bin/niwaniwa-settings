@@ -12,8 +12,9 @@
 # The defaults are in /usr/share/niwaniwa/settings; "set" writes the account's
 # own ~/.config/niwaniwa/settings, where a key wins over the default. Both are
 # "key=value" lines. The bar notices a change at once; the theme is applied
-# by niwaniwa-theme, the idle times by niwaniwa-idle, which is told here, and
-# the keyboard, mouse and touchpad by niwaniwa.lua, reloaded here.
+# by niwaniwa-theme, the idle times and locking by niwaniwa-idle, which is
+# told here, and the keyboard, mouse and touchpad by niwaniwa.lua, reloaded
+# here.
 set -euo pipefail
 
 ## NIWANIWA_DATA_DIR replaces /usr/share/niwaniwa, for the tests.
@@ -57,7 +58,7 @@ case "${1:-}" in
                 > "${USER_FILE}.next"
             mv "${USER_FILE}.next" "${USER_FILE}.new"
             case "${key}" in
-                screen_off_*|suspend_*) idle=1 ;;
+                screensaver_*|screen_off_*|suspend_*|lock_on) idle=1 ;;
                 kb_*|repeat_*|pointer_*|mouse_*|touchpad_*|left_handed) input=1 ;;
             esac
         done

@@ -140,6 +140,14 @@ check_sides "an applet named nowhere comes first on the right" \
     "workspaces,layout | title | applet:demo,tray,network,bluetooth,volume,battery,clock,power" \
     -v "${WORK}/applets:/tmp/.local/share/quickshell/bar-applets:ro,Z"
 
+echo "screensaver"
+# Started at once, as a FloatingWindow, like the bar.
+sed -i -e 's/^        PanelWindow {/        FloatingWindow {/' -e '/anchors { top: true; bottom: true/d' \
+    -e '/exclusionMode:/d' -e '/WlrLayershell/d' \
+    -e 's/^    property bool active: false/    property bool active: true/' "${WORK}/bar/Screensaver.qml"
+printf 'import Quickshell\nShellRoot { Screensaver {} }\n' > "${WORK}/bar/screensaver-only.qml"
+check_clean "the screensaver loads" "${WORK}/bar" screensaver-only.qml
+
 echo "login screen"
 sed -i 's/^        PanelWindow {/        FloatingWindow {/; /anchors { top: true; bottom: true/d; /exclusionMode:/d; /WlrLayershell/d' \
     "${WORK}/bar/greeter.qml"

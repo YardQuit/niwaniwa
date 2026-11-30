@@ -1,14 +1,19 @@
 #!/usr/bin/bash
 #
-# niwaniwa-idle - locks and turns the screens off, and suspends, after the
-# idle times set in Settings > Power, which differ on AC and on battery.
+# niwaniwa-idle - starts the screensaver, turns the screens off and
+# suspends after the idle times set in Settings > Power, which differ on AC
+# and on battery, and locks at the point chosen there.
 #
 # Usage:
 #   niwaniwa-idle            run for the session (started by niwaniwa.lua)
 #   niwaniwa-idle reload     apply changed settings to the running one
 #
-# The times are the settings screen_off_ac, suspend_ac, screen_off_battery
-# and suspend_battery, in seconds; 0 means never. hypridle does the waiting:
+# The times are the settings screensaver_*, screen_off_* and suspend_*, each
+# _ac and _battery, in seconds; 0 means never. lock_on says when the password
+# is asked for: as the screensaver ends ("screensaver", the default; as the
+# screens turn off when there is no screensaver), as the screens turn off
+# ("screen_off"), or "never"; suspending locks unless it is "never". The
+# screensaver is the shell's (Screensaver.qml). hypridle does the waiting:
 # this writes its configuration for the power source in use to
 # $XDG_RUNTIME_DIR/niwaniwa/hypridle.conf and starts it, and starts it again
 # when the computer is plugged in or unplugged, or on "reload".
@@ -49,21 +54,44 @@ seconds() {  # $1: setting; prints its whole seconds, 0 when unset or not a numb
 }
 
 write_config() {  # $1: ac or battery
-    local screen suspend
+    local saver screen suspend lock_on saver_lock="" screen_lock=""
+    local ipc="qs -c niwaniwa ipc call screensaver"
+    saver="$(seconds "screensaver_$1")"
     screen="$(seconds "screen_off_$1")"
     suspend="$(seconds "suspend_$1")"
+    lock_on="$(niwaniwa-settings get lock_on)"
+    ## The lock goes after the screensaver's end, or before the screens turn
+    ## off.
+    case "${lock_on}" in
+        never) ;;
+        screen_off) screen_lock="loginctl lock-session; " ;;
+        *)
+            if [ "${saver}" -gt 0 ]; then
+                saver_lock="; loginctl lock-session"
+            else
+                screen_lock="loginctl lock-session; "
+            fi
+            ;;
+    esac
     mkdir -p "${dir}"
     {
         echo "# Written by niwaniwa-idle for the power source \"$1\"; replaced when it changes."
         echo 'general {'
         echo '    lock_cmd = pidof hyprlock || hyprlock'
-        echo '    before_sleep_cmd = loginctl lock-session'
+        [ "${lock_on}" = never ] || echo '    before_sleep_cmd = loginctl lock-session'
         echo "    after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'"
         echo '}'
+        if [ "${saver}" -gt 0 ]; then
+            echo 'listener {'
+            echo "    timeout = ${saver}"
+            echo "    on-timeout = ${ipc} start"
+            echo "    on-resume = ${ipc} stop${saver_lock}"
+            echo '}'
+        fi
         if [ "${screen}" -gt 0 ]; then
             echo 'listener {'
             echo "    timeout = ${screen}"
-            echo "    on-timeout = loginctl lock-session; hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'"
+            echo "    on-timeout = ${screen_lock}hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'"
             echo "    on-resume = hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'"
             echo '}'
         fi

@@ -1,7 +1,8 @@
 // Power: the battery, when there is one, the power profile (saving,
-// balanced, performance), which tuned-ppd carries out, and when the screen
-// turns off and the computer suspends, on AC and on battery, which
-// niwaniwa-idle carries out.
+// balanced, performance), which tuned-ppd carries out, when the screensaver
+// starts, the screen turns off and the computer suspends, on AC and on
+// battery, and when the password is asked for, which niwaniwa-idle carries
+// out.
 
 import QtQuick
 import QtQuick.Layouts
@@ -115,8 +116,12 @@ Panel {
             required property var modelData
             visible: modelData.source === "ac" || panel.hasBattery
             title: panel.hasBattery ? modelData.title : "When idle"
-            description: "The screen locks when it turns off."
 
+            Option {
+                label: "Start the screensaver after"
+                description: "The time on a dark screen, until a key or the mouse moves."
+                IdleChoice { key: "screensaver_" + idle.modelData.source }
+            }
             Option {
                 label: "Turn the screen off after"
                 IdleChoice { key: "screen_off_" + idle.modelData.source }
@@ -124,6 +129,23 @@ Panel {
             Option {
                 label: "Suspend after"
                 IdleChoice { key: "suspend_" + idle.modelData.source }
+            }
+        }
+    }
+
+    Group {
+        title: "Lock"
+
+        Option {
+            id: lock
+            readonly property var choices: ["screensaver", "screen_off", "never"]
+            label: "Ask for the password"
+            description: "Suspending asks for it too, unless never."
+            ComboBox {
+                implicitWidth: 260
+                model: ["When the screensaver ends", "When the screen turns off", "Never"]
+                currentIndex: Math.max(0, lock.choices.indexOf(Settings.values.lock_on ?? "screensaver"))
+                onActivated: i => Settings.save({ lock_on: lock.choices[i] })
             }
         }
     }

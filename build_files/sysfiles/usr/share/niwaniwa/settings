@@ -14,12 +14,19 @@ theme=ao
 wallpaper=
 
 # Idle times on AC and on battery, in seconds; 0 means never. After
-# screen_off_* the screen locks and turns off; after suspend_* the computer
-# suspends. niwaniwa-idle carries them out.
+# screensaver_* the screensaver covers the screens until the next key or
+# movement; after screen_off_* the screens turn off; after suspend_* the
+# computer suspends. niwaniwa-idle carries them out.
+screensaver_ac=300
 screen_off_ac=600
 suspend_ac=0
+screensaver_battery=120
 screen_off_battery=180
 suspend_battery=300
+# When the password is asked for: "screensaver" (as the screensaver ends, or
+# as the screens turn off when there is no screensaver), "screen_off" (as
+# the screens turn off), or "never". Suspending locks unless it is "never".
+lock_on=screensaver
 
 # The keyboard: layouts, comma-separated (us,no), their variants in the same
 # order (",dvorak"), and XKB options (grp:alt_shift_toggle,caps:escape).

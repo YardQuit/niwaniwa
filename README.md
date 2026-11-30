@@ -190,7 +190,7 @@ QuickShell like the bar and in the same colours. Its panels:
 | Top bar | Which items the bar shows, on which side and in what order: workspaces, layout, window title, tray, network, Bluetooth, volume, battery, clock, power menu and each installed applet. |
 | Displays | Each screen's resolution, scale, rotation and place, and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. |
 | Sound | Output and input devices, their volume and mute, and each playing application's volume. |
-| Power | The battery, the power mode (performance, balanced, power saver), and when the screen locks and turns off and when the computer suspends, separately on AC and on battery. |
+| Power | The battery, the power mode (performance, balanced, power saver), when the screensaver starts, the screen turns off and the computer suspends, separately on AC and on battery, and when the password is asked for: as the screensaver ends, as the screen turns off, or never. |
 | Network | Wi-Fi on or off, its networks (connect, password, forget) and the wired connections. VPN, enterprise Wi-Fi and fixed addresses open `nm-connection-editor`. |
 | Bluetooth | The adapter on or off and visible, pairing, connecting and forgetting devices. Pairing questions come from `niwaniwa-bluetooth-agent`. |
 | Keyboard | Layouts and the key to switch between them, Caps Lock and the compose key, key repeat; and the computer's layout (for the login screen) through `localectl`. |
@@ -232,7 +232,9 @@ several key and value pairs at once.
 
 The idle times are carried out by `niwaniwa-idle`, started with the
 session, which runs hypridle with the times for the power source in use
-and switches when the computer is plugged in or unplugged.
+and switches when the computer is plugged in or unplugged. The screensaver
+is the shell's own (`Screensaver.qml`): the time, bold and large, drifting
+across a dark screen until a key or the mouse moves.
 
 A theme is a folder in Omarchy's theme format: `colors.toml` for the
 palette and whether it is dark or light, `hyprland.lua` for the window
