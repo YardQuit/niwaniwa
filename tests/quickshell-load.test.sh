@@ -107,6 +107,39 @@ else
     fail "an applet in the account's folder is loaded and given the theme"
 fi
 
+echo "bar arrangement"
+# BarLayout prints what each side shows, from an account's settings, every
+# second; the last line counts, once the files have been read.
+cat > "${WORK}/bar/layout.qml" <<'QML'
+import QtQuick
+import Quickshell
+ShellRoot {
+    Timer {
+        interval: 1000
+        repeat: true
+        running: true
+        onTriggered: console.warn("sides " + ["left", "center", "right"].map(s => BarLayout.shown(s)).join(" | "))
+    }
+}
+QML
+mkdir -m 0755 "${WORK}/config"
+printf 'bar_left=clock,workspaces\nbar_center=\nbar_right=tray,volume\nbar_hidden=volume\n' > "${WORK}/config/settings"
+chmod 0644 "${WORK}/config/settings"
+check_sides() {  # $1: description, $2: expected, then qml_output's further options
+    local name="$1" expected="$2" got
+    shift 2
+    got="$(qml_output "${WORK}/bar" layout.qml "$@" | sed -n 's/.*WARN qml: sides //p' | tail -n 1)"
+    if [ "${got}" = "${expected}" ]; then ok "${name}"; else fail "${name}"; echo "        got: ${got}"; fi
+}
+check_sides "the defaults, with no applet folder adding anything" \
+    "workspaces,layout | title | tray,network,bluetooth,volume,battery,clock"
+check_sides "the account's order and hidden items; unnamed parts go to their side's end" \
+    "clock,workspaces,layout | title | tray,network,bluetooth,battery" \
+    -v "${WORK}/config:/tmp/.config/niwaniwa:ro,Z"
+check_sides "an applet named nowhere comes first on the right" \
+    "workspaces,layout | title | applet:demo,tray,network,bluetooth,volume,battery,clock" \
+    -v "${WORK}/applets:/tmp/.local/share/quickshell/bar-applets:ro,Z"
+
 echo "login screen"
 sed -i 's/^        PanelWindow {/        FloatingWindow {/; /anchors { top: true; bottom: true/d; /exclusionMode:/d; /WlrLayershell/d' \
     "${WORK}/bar/greeter.qml"

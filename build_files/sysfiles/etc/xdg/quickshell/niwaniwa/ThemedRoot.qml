@@ -4,6 +4,7 @@
 
 import QtQuick
 import QtQuick.Controls.Basic
+import "tui"
 
 Control {
     anchors.fill: parent

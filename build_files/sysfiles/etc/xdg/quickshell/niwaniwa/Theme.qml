@@ -1,4 +1,10 @@
-// Colours and sizes shared by the bar, the bar applets and the login screen.
+// Colours and sizes shared by the bar, the bar applets, the login screen and
+// Settings.
+//
+// The look is a terminal's: one monospace font, square corners and thin
+// frames. Text differs by weight (bold for titles, headings and what is
+// current), by colour (muted for what explains, the accent for focus, the
+// accent behind the text for a selection) and by a small set of sizes.
 //
 // The colours come from the current theme's colors.toml (Omarchy's theme
 // format), found in ~/.config/niwaniwa/themes/<theme>/ or else in
@@ -26,9 +32,14 @@ Singleton {
     readonly property color accent: colors.accent || "#45b1e8"
     readonly property color urgent: colors.red || "#fa7970"
     readonly property bool dark: (colors.mode || "dark") !== "light"
+    // Frames and rules: the muted colour, fainter.
+    readonly property color line: Qt.rgba(muted.r, muted.g, muted.b, 0.6)
 
     readonly property string font: "Cascadia Mono NF"
     readonly property int fontSize: 13
+    readonly property int fontSizeSmall: fontSize - 2
+    readonly property int fontSizeHeading: fontSize + 2
+    readonly property int fontSizeTitle: fontSize + 7
     readonly property int barHeight: 30
 
     // Reads the key = "value" lines of a colors.toml; other lines are ignored.

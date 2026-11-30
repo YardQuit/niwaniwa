@@ -4,6 +4,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import "../tui"
 import Quickshell
 import Quickshell.Services.Pipewire
 import ".."

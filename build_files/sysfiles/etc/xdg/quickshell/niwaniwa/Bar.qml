@@ -1,8 +1,12 @@
-// The top bar: workspaces and the active workspace's layout on the left, the
-// window title in the middle, and installed applets, tray, network,
-// Bluetooth, volume, battery and clock on the right.
+// The top bar, in the manner of a terminal's status line: by default the
+// workspaces and the active workspace's layout on the left, the window title
+// in the middle, and applets, tray, network, Bluetooth, volume, battery and
+// clock on the right. Which items show, where and in what order is set in
+// Settings (see BarLayout.qml).
+//
+// Readings are a short muted name and a value, "vol 45%"; the focused
+// workspace is reversed, and the time is bold and a little larger.
 
-import QtCore
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -32,6 +36,76 @@ PanelWindow {
         verticalAlignment: Text.AlignVCenter
     }
 
+    // A reading: a short name in the muted colour, then its value.
+    component Reading: Row {
+        property string name
+        property string value
+        property color valueColor: Theme.foreground
+        property bool strong: false
+
+        spacing: 6
+
+        Label {
+            text: parent.name
+            color: Theme.muted
+        }
+        Label {
+            text: parent.value
+            color: parent.valueColor
+            font.bold: parent.strong
+        }
+    }
+
+    // One side's items, in the order BarLayout gives. An inline component
+    // cannot see this file's ids, so the window and the parts come in.
+    component Side: RowLayout {
+        id: row
+        required property string side
+        required property var window
+        required property var parts
+
+        spacing: 16
+
+        Repeater {
+            model: BarLayout.shown(row.side).split(",").filter(id => id !== "")
+
+            Loader {
+                id: slot
+                required property string modelData
+                readonly property bool applet: modelData.startsWith("applet:")
+
+                // An applet is given its two properties as it is created,
+                // once the window is known.
+                function loadApplet() {
+                    const folder = BarLayout.appletFolder(modelData);
+                    if (folder !== "")
+                        setSource(folder + "/BarWidget.qml", { theme: Theme, barWindow: row.window });
+                }
+
+                Layout.alignment: Qt.AlignVCenter
+                // A part with nothing to show (no battery, no Bluetooth
+                // adapter) says so with "present".
+                visible: status === Loader.Ready && (item.present ?? true)
+                sourceComponent: applet ? null : row.parts?.[modelData] ?? null
+
+                Component.onCompleted: if (applet) Qt.callLater(loadApplet)
+                onStatusChanged: if (status === Loader.Error) console.warn("Bar applet not loaded: " + modelData)
+            }
+        }
+    }
+
+    readonly property var parts: ({
+        workspaces: workspaces,
+        layout: layout,
+        title: title,
+        tray: tray,
+        network: network,
+        bluetooth: bluetooth,
+        volume: volume,
+        battery: battery,
+        clock: clock,
+    })
+
     // Hyprland reports a workspace's layout only in its IPC data, so refresh
     // that whenever something may have changed it.
     Connections {
@@ -42,40 +116,71 @@ PanelWindow {
         }
     }
 
-    RowLayout {
-        anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 8 }
-        spacing: 4
+    PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
 
-        Repeater {
-            model: Hyprland.workspaces
+    Side {
+        side: "left"
+        window: bar
+        parts: bar.parts
+        anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 6 }
+    }
+    Side {
+        side: "center"
+        window: bar
+        parts: bar.parts
+        anchors.centerIn: parent
+    }
+    Side {
+        side: "right"
+        window: bar
+        parts: bar.parts
+        anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 10 }
+    }
 
-            Rectangle {
-                id: workspace
-                required property HyprlandWorkspace modelData
+    // This screen's workspaces by number, the focused one reversed and an
+    // urgent one in the urgent colour.
+    Component {
+        id: workspaces
 
-                visible: modelData.id > 0 && modelData.monitor === bar.monitor
-                implicitWidth: 24
-                implicitHeight: 20
-                radius: 4
-                color: modelData.focused ? Theme.accent : (modelData.urgent ? Theme.urgent : Theme.surface)
+        Row {
+            Repeater {
+                model: Hyprland.workspaces
 
-                Label {
-                    anchors.centerIn: parent
-                    text: workspace.modelData.id
-                    color: workspace.modelData.focused ? Theme.background : Theme.foreground
-                }
+                Rectangle {
+                    id: workspace
+                    required property HyprlandWorkspace modelData
 
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: workspace.modelData.activate()
+                    visible: modelData.id > 0 && modelData.monitor === bar.monitor
+                    implicitWidth: number.implicitWidth + 14
+                    implicitHeight: Theme.barHeight - 8
+                    color: modelData.focused ? Theme.accent : "transparent"
+
+                    Label {
+                        id: number
+                        anchors.centerIn: parent
+                        text: workspace.modelData.id
+                        font.bold: workspace.modelData.focused || workspace.modelData.urgent
+                        color: workspace.modelData.focused ? Theme.background
+                            : workspace.modelData.urgent ? Theme.urgent
+                            : Theme.foreground
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: workspace.modelData.activate()
+                    }
                 }
             }
         }
+    }
+
+    // The active workspace's layout; a click switches it.
+    Component {
+        id: layout
 
         Label {
-            Layout.leftMargin: 8
-            readonly property string layout: bar.monitor?.activeWorkspace?.lastIpcObject?.tiledLayout ?? "dwindle"
-            text: layout === "scrolling" ? "Scrolling" : "Tiling"
+            readonly property string tiled: bar.monitor?.activeWorkspace?.lastIpcObject?.tiledLayout ?? "dwindle"
+            text: tiled === "scrolling" ? "scrolling" : "tiling"
             color: Theme.muted
 
             MouseArea {
@@ -85,89 +190,99 @@ PanelWindow {
         }
     }
 
-    Label {
-        anchors.centerIn: parent
-        width: Math.min(implicitWidth, bar.width / 3)
-        elide: Text.ElideRight
-        text: Hyprland.activeToplevel?.title ?? ""
+    Component {
+        id: title
+
+        Label {
+            width: Math.min(implicitWidth, bar.width / 3)
+            elide: Text.ElideRight
+            text: Hyprland.activeToplevel?.title ?? ""
+        }
     }
 
-    RowLayout {
-        anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 10 }
-        spacing: 14
+    Component {
+        id: tray
 
-        // Applets installed by packages, then any in the account's own data
-        // folder (for an applet being developed); see BarApplets.qml.
-        BarApplets {
-            folder: "file:///usr/share/quickshell/bar-applets"
-            barWindow: bar
-        }
-        BarApplets {
-            folder: StandardPaths.writableLocation(StandardPaths.GenericDataLocation) + "/quickshell/bar-applets"
-            barWindow: bar
-        }
+        Row {
+            spacing: 8
 
-        Repeater {
-            model: SystemTray.items
+            Repeater {
+                model: SystemTray.items
 
-            IconImage {
-                id: trayIcon
-                required property SystemTrayItem modelData
+                IconImage {
+                    id: trayIcon
+                    required property SystemTrayItem modelData
 
-                implicitSize: 16
-                source: modelData.icon
+                    implicitSize: 16
+                    source: modelData.icon
 
-                MouseArea {
-                    anchors.fill: parent
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    onClicked: mouse => {
-                        if (mouse.button === Qt.RightButton && trayIcon.modelData.hasMenu)
-                            trayIcon.modelData.display(bar, trayIcon.x, bar.height);
-                        else
-                            trayIcon.modelData.activate();
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        onClicked: mouse => {
+                            if (mouse.button === Qt.RightButton && trayIcon.modelData.hasMenu)
+                                trayIcon.modelData.display(bar, trayIcon.mapToItem(null, 0, 0).x, bar.height);
+                            else
+                                trayIcon.modelData.activate();
+                        }
                     }
                 }
             }
         }
+    }
 
-        // The connected network: the Wi-Fi network's name, "Wired", or
-        // "Offline". A click opens the Network panel of Settings.
-        Label {
+    // The connected network: the Wi-Fi network's name, "wired", or
+    // "offline". A click opens the Network panel of Settings.
+    Component {
+        id: network
+
+        Reading {
             readonly property var devices: Networking.devices.values.filter(d => d.connected)
             readonly property var wifi: devices.find(d => d.type === DeviceType.Wifi)
             readonly property var wifiNetwork: wifi ? wifi.networks.values.find(n => n.connected) : undefined
-            text: wifiNetwork ? wifiNetwork.name
-                : devices.some(d => d.type === DeviceType.Wired) ? "Wired"
-                : "Offline"
-            color: devices.length > 0 ? Theme.foreground : Theme.muted
+            name: "net"
+            value: wifiNetwork ? wifiNetwork.name
+                : devices.some(d => d.type === DeviceType.Wired) ? "wired"
+                : "offline"
+            valueColor: devices.length > 0 ? Theme.foreground : Theme.muted
 
             MouseArea {
                 anchors.fill: parent
                 onClicked: Quickshell.execDetached(["niwaniwa-control-center", "network"])
             }
         }
+    }
 
-        // "BT" with the number of devices connected, or "BT off". A click
-        // opens the Bluetooth panel of Settings.
-        Label {
+    // The number of devices connected, "on", or "off". A click opens the
+    // Bluetooth panel of Settings.
+    Component {
+        id: bluetooth
+
+        Reading {
             readonly property var adapter: Bluetooth.defaultAdapter
             readonly property int connected: adapter ? adapter.devices.values.filter(d => d.connected).length : 0
-            visible: adapter !== null
-            text: !adapter?.enabled ? "BT off" : connected > 0 ? "BT " + connected : "BT"
-            color: connected > 0 ? Theme.foreground : Theme.muted
+            readonly property bool present: adapter !== null
+            name: "bt"
+            value: !adapter?.enabled ? "off" : connected > 0 ? String(connected) : "on"
+            valueColor: connected > 0 ? Theme.foreground : Theme.muted
 
             MouseArea {
                 anchors.fill: parent
                 onClicked: Quickshell.execDetached(["niwaniwa-control-center", "bluetooth"])
             }
         }
+    }
 
-        PwObjectTracker { objects: [Pipewire.defaultAudioSink] }
+    // A click opens the mixer; the wheel changes the volume.
+    Component {
+        id: volume
 
-        Label {
+        Reading {
             readonly property var audio: Pipewire.defaultAudioSink?.audio
-            visible: audio !== undefined && audio !== null
-            text: audio ? (audio.muted ? "Muted" : "Vol " + Math.round(audio.volume * 100) + "%") : ""
+            readonly property bool present: audio !== undefined && audio !== null
+            name: "vol"
+            value: audio ? (audio.muted ? "muted" : Math.round(audio.volume * 100) + "%") : ""
+            valueColor: audio?.muted ? Theme.muted : Theme.foreground
 
             MouseArea {
                 anchors.fill: parent
@@ -176,16 +291,44 @@ PanelWindow {
                                                             wheel.angleDelta.y > 0 ? "5%+" : "5%-"])
             }
         }
+    }
 
-        Label {
-            readonly property var battery: UPower.displayDevice
-            visible: battery !== null && battery.isPresent && battery.isLaptopBattery
-            text: battery ? (UPower.onBattery ? "Bat " : "AC ") + Math.round(battery.percentage * 100) + "%" : ""
+    // "bat" on battery, "ac" plugged in; low on battery shows in the urgent
+    // colour.
+    Component {
+        id: battery
+
+        Reading {
+            readonly property var device: UPower.displayDevice
+            readonly property bool present: device !== null && device.isPresent && device.isLaptopBattery
+            readonly property bool low: UPower.onBattery && device !== null && device.percentage < 0.15
+            name: UPower.onBattery ? "bat" : "ac"
+            value: device ? Math.round(device.percentage * 100) + "%" : ""
+            valueColor: low ? Theme.urgent : Theme.foreground
+            strong: low
         }
+    }
 
-        Label {
-            SystemClock { id: clock; precision: SystemClock.Minutes }
-            text: Qt.formatDateTime(clock.date, "ddd d MMM  HH:mm")
+    // The date muted, the time bold and a little larger.
+    Component {
+        id: clock
+
+        Row {
+            spacing: 8
+
+            SystemClock { id: time; precision: SystemClock.Minutes }
+
+            Label {
+                anchors.baseline: hours.baseline
+                text: Qt.formatDateTime(time.date, "ddd d MMM")
+                color: Theme.muted
+            }
+            Label {
+                id: hours
+                text: Qt.formatDateTime(time.date, "HH:mm")
+                font.bold: true
+                font.pixelSize: Theme.fontSizeHeading
+            }
         }
     }
 }

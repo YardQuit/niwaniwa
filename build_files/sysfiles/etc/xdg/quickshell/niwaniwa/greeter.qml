@@ -251,7 +251,7 @@ ShellRoot {
                     Layout.alignment: Qt.AlignHCenter
                     text: Qt.formatTime(clock.date, "HH:mm")
                     color: Theme.foreground
-                    font { family: Theme.font; pixelSize: 64 }
+                    font { family: Theme.font; pixelSize: 64; bold: true }
                 }
 
                 Text {
@@ -259,7 +259,7 @@ ShellRoot {
                     Layout.bottomMargin: 24
                     text: Qt.formatDate(clock.date, "dddd d MMMM")
                     color: Theme.muted
-                    font { family: Theme.font; pixelSize: Theme.fontSize + 2 }
+                    font { family: Theme.font; pixelSize: Theme.fontSizeHeading }
                 }
 
                 Chooser {
@@ -282,7 +282,7 @@ ShellRoot {
                 Text {
                     Layout.alignment: Qt.AlignHCenter
                     visible: root.users.length > 0
-                    text: root.otherUser ? "Choose from the list" : "Another user"
+                    text: root.otherUser ? "[ choose from the list ]" : "[ another user ]"
                     color: otherArea.containsMouse ? Theme.accent : Theme.muted
                     font { family: Theme.font; pixelSize: Theme.fontSize }
 
@@ -350,15 +350,15 @@ ShellRoot {
 
                 Repeater {
                     model: [
-                        { icon: "\uf2f9", command: ["systemctl", "reboot"] },
-                        { icon: "\uf011", command: ["systemctl", "poweroff"] },
+                        { label: "restart", command: ["systemctl", "reboot"] },
+                        { label: "power off", command: ["systemctl", "poweroff"] },
                     ]
 
                     Text {
                         required property var modelData
-                        text: modelData.icon
+                        text: "[ " + modelData.label + " ]"
                         color: area.containsMouse ? Theme.accent : Theme.muted
-                        font { family: "Font Awesome 7 Free"; weight: Font.Black; pixelSize: 20 }
+                        font { family: Theme.font; pixelSize: Theme.fontSize }
 
                         MouseArea {
                             id: area
@@ -372,8 +372,9 @@ ShellRoot {
         }
     }
 
-    // A line to type in, with a grey hint while it is empty. F2, F3 and F4
-    // go to handleKey; Tab is passed on as tabPressed.
+    // A line to type in, in a thin frame with a block cursor and a grey hint
+    // while it is empty. F2, F3 and F4 go to handleKey; Tab is passed on as
+    // tabPressed.
     component Field: Rectangle {
         id: field
 
@@ -391,18 +392,31 @@ ShellRoot {
 
         Layout.fillWidth: true
         implicitHeight: 40
-        radius: 8
-        color: Theme.surface
-        border.color: input.activeFocus ? Theme.accent : "transparent"
+        color: "transparent"
+        border.width: 1
+        border.color: input.activeFocus ? Theme.accent : Theme.line
 
         TextInput {
             id: input
             anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
             verticalAlignment: TextInput.AlignVCenter
             echoMode: field.secret ? TextInput.Password : TextInput.Normal
-            passwordCharacter: "•"
+            passwordCharacter: "*"
             color: Theme.foreground
-            font { family: Theme.font; pixelSize: Theme.fontSize + 2 }
+            selectionColor: Theme.accent
+            selectedTextColor: Theme.background
+            font { family: Theme.font; pixelSize: Theme.fontSizeHeading }
+            cursorDelegate: Rectangle {
+                width: cell.advanceWidth
+                color: Theme.accent
+                opacity: 0.6
+            }
+
+            TextMetrics {
+                id: cell
+                font: input.font
+                text: "M"
+            }
             onAccepted: field.accepted()
             onTextEdited: field.textEdited()
             Keys.onTabPressed: event => { field.tabPressed(); event.accepted = true; }
@@ -412,6 +426,7 @@ ShellRoot {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: input.text === ""
+                leftPadding: cell.advanceWidth + 2
                 text: field.placeholder
                 color: Theme.muted
                 font: input.font
@@ -438,7 +453,7 @@ ShellRoot {
             text: chooser.label + (chooser.count > 1 ? "  ›" : "")
             color: chooserArea.containsMouse && chooser.count > 1 ? Theme.accent
                 : chooser.small ? Theme.muted : Theme.foreground
-            font { family: Theme.font; pixelSize: chooser.small ? Theme.fontSize : Theme.fontSize + 6 }
+            font { family: Theme.font; pixelSize: chooser.small ? Theme.fontSize : Theme.fontSizeTitle; bold: !chooser.small }
         }
 
         MouseArea {

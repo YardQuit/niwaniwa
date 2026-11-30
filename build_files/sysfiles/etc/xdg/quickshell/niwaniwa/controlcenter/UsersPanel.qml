@@ -6,6 +6,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import "../tui"
 import QtQuick.Dialogs
 import Quickshell
 import Quickshell.Io
@@ -80,11 +81,12 @@ Panel {
                 Rectangle {
                     implicitWidth: 56
                     implicitHeight: 56
-                    radius: 28
                     color: Theme.background
+                    border.width: 1
+                    border.color: Theme.line
                     clip: true
                     Image {
-                        anchors.fill: parent
+                        anchors { fill: parent; margins: 1 }
                         source: panel.account.IconFile ? "file://" + panel.account.IconFile : ""
                         fillMode: Image.PreserveAspectCrop
                         cache: false

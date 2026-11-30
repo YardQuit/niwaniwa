@@ -145,7 +145,6 @@ Scope {
                 id: box
                 anchors.fill: parent
                 implicitHeight: column.implicitHeight + 24
-                radius: 12
                 color: Theme.background
                 border.color: Theme.accent
                 border.width: 1
@@ -155,19 +154,47 @@ Scope {
                     anchors { fill: parent; margins: 12 }
                     spacing: 8
 
-                    Rectangle {
+                    // A prompt, "> ", the search with a block cursor, and a
+                    // rule under it.
+                    Item {
                         Layout.fillWidth: true
-                        implicitHeight: 40
-                        radius: 8
-                        color: Theme.surface
+                        implicitHeight: 36
+
+                        Text {
+                            id: prompt
+                            anchors.verticalCenter: parent.verticalCenter
+                            leftPadding: 4
+                            text: ">"
+                            color: Theme.accent
+                            font { family: Theme.font; pixelSize: Theme.fontSizeHeading; bold: true }
+                        }
+
+                        Rectangle {
+                            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                            height: 1
+                            color: Theme.line
+                        }
 
                         TextInput {
                             id: search
-                            anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+                            anchors { fill: parent; leftMargin: prompt.width + 10; rightMargin: 12 }
                             verticalAlignment: TextInput.AlignVCenter
                             focus: true
                             color: Theme.foreground
-                            font { family: Theme.font; pixelSize: Theme.fontSize + 3 }
+                            selectionColor: Theme.accent
+                            selectedTextColor: Theme.background
+                            font { family: Theme.font; pixelSize: Theme.fontSizeHeading }
+                            cursorDelegate: Rectangle {
+                                width: cell.advanceWidth
+                                color: Theme.accent
+                                opacity: 0.6
+                            }
+
+                            TextMetrics {
+                                id: cell
+                                font: search.font
+                                text: "M"
+                            }
                             onTextChanged: {
                                 root.query = text;
                                 root.selected = 0;
@@ -196,7 +223,8 @@ Scope {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 visible: search.text === ""
-                                text: "Search applications"
+                                leftPadding: cell.advanceWidth + 2
+                                text: "search applications"
                                 color: Theme.muted
                                 font: search.font
                             }
@@ -206,7 +234,7 @@ Scope {
                     ListView {
                         id: list
                         Layout.fillWidth: true
-                        implicitHeight: Math.min(count, 8) * 44
+                        implicitHeight: Math.min(count, 8) * 40
                         clip: true
                         model: root.results
                         currentIndex: root.selected
@@ -219,17 +247,18 @@ Scope {
                             required property var modelData
                             required property int index
 
+                            readonly property bool chosen: index === root.selected
+
                             width: list.width
-                            height: 44
-                            radius: 8
-                            color: index === root.selected ? Theme.surface : rowArea.containsMouse ? Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.5) : "transparent"
+                            height: 40
+                            color: chosen ? Theme.accent : rowArea.containsMouse ? Theme.surface : "transparent"
 
                             RowLayout {
                                 anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
                                 spacing: 12
 
                                 IconImage {
-                                    implicitSize: 28
+                                    implicitSize: 24
                                     source: Quickshell.iconPath(row.modelData.icon, "application-x-executable")
                                 }
 
@@ -241,8 +270,8 @@ Scope {
                                         Layout.fillWidth: true
                                         text: row.modelData.name
                                         elide: Text.ElideRight
-                                        color: row.index === root.selected ? Theme.accent : Theme.foreground
-                                        font { family: Theme.font; pixelSize: Theme.fontSize + 1 }
+                                        color: row.chosen ? Theme.background : Theme.foreground
+                                        font { family: Theme.font; pixelSize: Theme.fontSize; bold: row.chosen }
                                     }
 
                                     Text {
@@ -250,8 +279,8 @@ Scope {
                                         visible: text !== ""
                                         text: row.modelData.genericName || row.modelData.comment || ""
                                         elide: Text.ElideRight
-                                        color: Theme.muted
-                                        font { family: Theme.font; pixelSize: Theme.fontSize - 2 }
+                                        color: row.chosen ? Theme.background : Theme.muted
+                                        font { family: Theme.font; pixelSize: Theme.fontSizeSmall }
                                     }
                                 }
                             }
@@ -270,7 +299,7 @@ Scope {
                         Layout.bottomMargin: 4
                         visible: root.results.length === 0
                         horizontalAlignment: Text.AlignHCenter
-                        text: "No application matches"
+                        text: "no application matches"
                         color: Theme.muted
                         font { family: Theme.font; pixelSize: Theme.fontSize }
                     }

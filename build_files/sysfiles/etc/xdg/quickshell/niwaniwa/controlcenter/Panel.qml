@@ -1,9 +1,11 @@
-// A settings panel: a title, then its groups, scrolling when they do not fit.
-// The groups (Group.qml) go inside as children.
+// A settings panel: its title in bold over a rule, then its groups,
+// scrolling when they do not fit. The groups (Group.qml) go inside as
+// children.
 
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import "../tui"
 import ".."
 
 ScrollView {
@@ -15,17 +17,36 @@ ScrollView {
     contentWidth: availableWidth
     clip: true
 
+    ScrollBar.vertical: ScrollBar {
+        parent: panel
+        x: panel.mirrored ? 0 : panel.width - width
+        y: panel.topPadding
+        height: panel.availableHeight
+        active: panel.ScrollBar.horizontal.active
+    }
+
     ColumnLayout {
         id: column
         width: Math.min(panel.availableWidth - 64, 720)
         x: Math.max(32, (panel.availableWidth - width) / 2)
-        spacing: 18
+        spacing: 22
 
-        Label {
-            Layout.topMargin: 28
-            text: panel.title
-            font.pixelSize: Theme.fontSize + 10
-            font.bold: true
+        ColumnLayout {
+            Layout.topMargin: 24
+            Layout.fillWidth: true
+            spacing: 6
+
+            Label {
+                text: panel.title
+                color: Theme.accent
+                font.pixelSize: Theme.fontSizeTitle
+                font.bold: true
+            }
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: Theme.line
+            }
         }
 
         // Children of the panel are placed here, after the title.

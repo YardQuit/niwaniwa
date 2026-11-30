@@ -13,6 +13,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import "tui"
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Widgets
@@ -23,6 +24,7 @@ ShellRoot {
 
     readonly property var panels: [
         { id: "appearance", name: "Appearance", icon: "preferences-desktop-appearance-symbolic", source: "controlcenter/AppearancePanel.qml" },
+        { id: "topbar", name: "Top bar", icon: "view-app-grid-symbolic", source: "controlcenter/TopBarPanel.qml" },
         { id: "displays", name: "Displays", icon: "video-display-symbolic", source: "controlcenter/DisplaysPanel.qml" },
         { id: "sound", name: "Sound", icon: "audio-volume-high-symbolic", source: "controlcenter/SoundPanel.qml" },
         { id: "power", name: "Power", icon: "battery-symbolic", source: "controlcenter/PowerPanel.qml" },
@@ -55,6 +57,13 @@ ShellRoot {
                     Layout.preferredWidth: 230
                     color: Theme.surface
 
+                    // A rule between the list and the panel.
+                    Rectangle {
+                        anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
+                        width: 1
+                        color: Theme.line
+                    }
+
                     ListView {
                         anchors { fill: parent; margins: 10 }
                         spacing: 2
@@ -66,12 +75,11 @@ ShellRoot {
                             required property var modelData
                             required property int index
                             width: ListView.view.width
-                            height: 40
+                            height: 34
                             highlighted: index === root.current
                             onClicked: root.current = index
 
                             background: Rectangle {
-                                radius: 8
                                 color: entry.highlighted ? Theme.accent : entry.hovered ? Theme.background : "transparent"
                             }
                             contentItem: RowLayout {
@@ -91,6 +99,7 @@ ShellRoot {
                                 Label {
                                     Layout.fillWidth: true
                                     text: entry.modelData.name
+                                    font.bold: entry.highlighted
                                     color: entry.highlighted ? Theme.background : Theme.foreground
                                 }
                             }

@@ -142,15 +142,20 @@ desktops are skipped. The default boot target is `graphical.target`.
 
 **Bar.** The shell is a small QuickShell configuration in
 `/etc/xdg/quickshell/niwaniwa/`, started with `qs -c niwaniwa` when the session
-starts, with a bar on every screen:
+starts, with a bar on every screen. The bar, the launcher, the login screen
+and Settings look like a terminal program: one monospace font, square
+corners, thin frames, and text set apart by weight, colour and a few sizes
+rather than by boxes and shadows. Readings on the bar are a short muted name
+and a value (`vol 45%`); what is chosen is shown reversed.
 
 | File | Purpose |
 | --- | --- |
 | `shell.qml` | Puts a bar on every screen. |
-| `Bar.qml` | The top bar: workspaces and the active workspace's layout on the left, the window title in the middle, installed applets, tray, volume, battery and clock on the right. |
-| `BarApplets.qml` | Loads the applets other packages install; see [Bar applets](#bar-applets). |
+| `Bar.qml` | The top bar: by default workspaces and the active workspace's layout on the left, the window title in the middle, installed applets, tray, network, Bluetooth, volume, battery and clock on the right. |
+| `BarLayout.qml` | Which items the bar shows, on which side and in what order, from the `bar_*` settings (Settings' Top bar panel), and the applets installed; see [Bar applets](#bar-applets). |
 | `Launcher.qml` | The application launcher on `Super+Space`: type to search the installed applications, Enter starts one. Those you start most often come first among equal matches; the counts are in `~/.local/state/niwaniwa/launcher-history`. |
-| `Theme.qml` | Colours, font and sizes shared by the bar, the applets and the login screen, read from the current theme. |
+| `Theme.qml` | Colours, font and sizes shared by the bar, the applets, the login screen and Settings, read from the current theme. |
+| `tui/` | Settings' controls drawn in the manner of a terminal: `[ Apply ]` buttons, `[x]` check boxes, `[on ]` switches, block sliders. A file that imports `tui` after `QtQuick.Controls.Basic` gets them in place of Basic's. |
 | `Settings.qml` | The settings the shell reads; see "Settings and themes" below. |
 
 A copy of that directory in `~/.config/quickshell/niwaniwa/` is used instead of
@@ -182,6 +187,7 @@ QuickShell like the bar and in the same colours. Its panels:
 | Panel | What it changes |
 | --- | --- |
 | Appearance | The theme, and the wallpaper among the theme's backgrounds and your pictures in `~/Pictures/Wallpapers`. |
+| Top bar | Which items the bar shows, on which side and in what order: workspaces, layout, window title, tray, network, Bluetooth, volume, battery, clock and each installed applet. |
 | Displays | Each screen's resolution, scale, rotation and place, and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. |
 | Sound | Output and input devices, their volume and mute, and each playing application's volume. |
 | Power | The battery, the power mode (performance, balanced, power saver), and when the screen locks and turns off and when the computer suspends, separately on AC and on battery. |
@@ -340,16 +346,17 @@ Tailscale applets. An applet installs a folder holding `BarWidget.qml`:
 /usr/share/quickshell/bar-applets/<applet id>/BarWidget.qml
 ```
 
-The bar loads every such folder, in the order of their names, to the left of
-the tray. A folder in `~/.local/share/quickshell/bar-applets/` is loaded after
-them, which is handy while developing an applet. `BarApplets.qml` in the shell
-does the loading.
+A folder of the same name in `~/.local/share/quickshell/bar-applets/` takes
+the place of the installed one, which is handy while developing an applet.
+Settings' Top bar panel turns each applet on or off and places it; one it has
+not placed yet, such as one just installed, comes first on the right.
+`BarLayout.qml` in the shell finds the applets and `Bar.qml` loads them.
 
 The widget gets two properties when it is created, if it declares them:
 
 | Property | What it is |
 | --- | --- |
-| `theme` | Colours, font and sizes: `background`, `surface`, `foreground`, `muted`, `accent`, `urgent`, `font`, `fontSize` and `barHeight`. |
+| `theme` | Colours, font and sizes: `background`, `surface`, `foreground`, `muted`, `accent`, `urgent`, `line` (frames and rules), `font`, `fontSize`, `fontSizeSmall`, `fontSizeHeading`, `fontSizeTitle` and `barHeight`. |
 | `barWindow` | The bar's window, to anchor the applet's popup to. |
 
 The widget sizes itself with `implicitWidth` and `implicitHeight`, staying

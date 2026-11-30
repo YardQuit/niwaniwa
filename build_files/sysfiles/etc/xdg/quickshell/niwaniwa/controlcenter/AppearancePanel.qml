@@ -5,6 +5,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import "../tui"
 import Quickshell
 import Quickshell.Io
 import ".."
@@ -97,10 +98,10 @@ Panel {
                     required property string modelData
                     Layout.fillWidth: true
                     Layout.preferredHeight: width * 9 / 16
-                    radius: 8
+                    readonly property bool chosen: Settings.values.wallpaper === modelData
                     color: Theme.background
-                    border.width: Settings.values.wallpaper === modelData ? 2 : 0
-                    border.color: Theme.accent
+                    border.width: chosen ? 2 : 1
+                    border.color: chosen ? Theme.accent : Theme.line
 
                     Image {
                         anchors { fill: parent; margins: 3 }

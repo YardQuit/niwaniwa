@@ -1,10 +1,11 @@
-// One setting in a group: a label and an optional description on the left,
-// the control that changes it on the right. The control goes inside as the
-// child.
+// One setting in a group: its name and an optional description (smaller and
+// muted) on the left, the control that changes it on the right. The control
+// goes inside as the child.
 
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import "../tui"
 import ".."
 
 Item {
@@ -15,7 +16,7 @@ Item {
     default property alias control: slot.data
 
     Layout.fillWidth: true
-    implicitHeight: Math.max(52, row.implicitHeight + 20)
+    implicitHeight: Math.max(44, row.implicitHeight + 14)
 
     RowLayout {
         id: row
@@ -39,7 +40,7 @@ Item {
                 text: option.description
                 textFormat: Text.PlainText
                 color: Theme.muted
-                font.pixelSize: Theme.fontSize - 1
+                font.pixelSize: Theme.fontSizeSmall
                 wrapMode: Text.Wrap
             }
         }

@@ -17,6 +17,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
+import "tui"
 import Quickshell
 import Quickshell.Io
 
@@ -74,7 +75,7 @@ ShellRoot {
                     // The device names itself.
                     textFormat: Text.PlainText
                     font.bold: true
-                    font.pixelSize: Theme.fontSize + 4
+                    font.pixelSize: Theme.fontSizeHeading
                     wrapMode: Text.Wrap
                 }
 
@@ -90,7 +91,8 @@ ShellRoot {
                     Layout.alignment: Qt.AlignHCenter
                     visible: root.code !== ""
                     text: root.code
-                    font.pixelSize: Theme.fontSize + 18
+                    font.pixelSize: Theme.fontSizeTitle * 2
+                    font.bold: true
                     font.letterSpacing: 6
                     color: Theme.accent
                 }
