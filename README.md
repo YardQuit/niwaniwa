@@ -203,7 +203,7 @@ QuickShell like the bar and in the same colours. Its panels:
 | Mouse & touchpad | Pointer speed and acceleration, left-handed, natural scrolling for mouse and touchpad, tap to click, touchpad off while typing. |
 | Users | Your name on the login screen and your picture (through AccountsService), and your password (`passwd` in a terminal). |
 | Security | Fingerprints per finger, security keys, and where each is used: the login screen, `sudo`, the lock screen. |
-| Firewall | firewalld on or off; the profile (Home, Work, Public, Fedora desktop, Strict, Block, Trusted, or another firewalld zone); simple rules: the services and ports let in, and rules that allow, refuse or ignore one address or network; custom rules typed as firewalld rich rules; and a live log of refused (or logged) packets with a filter. |
+| Firewall | firewalld on or off; the profile (Home, Work, Public, Fedora desktop, Strict, Block, Trusted, or another firewalld zone); simple rules: the services and ports let in, and rules that allow, refuse or ignore one address or network; custom rules typed as firewalld rich rules; a live log of refused (or logged) packets with a filter; and SSH: the server on or off (let in through the firewall with it), root login (with a key only) and keys only. |
 | About | The computer's name, the system and its image, the hardware, and updates: a staged update and a check for a newer image. |
 
 It changes things through the same commands and files you would use by hand,

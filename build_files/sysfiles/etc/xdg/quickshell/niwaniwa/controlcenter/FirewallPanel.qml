@@ -1,7 +1,8 @@
 // Firewall: firewalld on or off; the profile, which is firewalld's zone for
 // the computer's networks; simple rules (the services and ports let in, and
 // rules for one address or network made from a form); and custom rules,
-// firewalld rich rules typed in full.
+// firewalld rich rules typed in full; and the ssh server: on or off, root
+// login, and keys only.
 // Switching it goes through niwaniwa-admin and pkexec; every other change
 // goes through firewall-cmd, both for now and permanently, and firewalld's
 // own polkit rules ask for an administrator's password.
@@ -29,6 +30,12 @@ Panel {
     // firewalld's LogDenied: which refused packets it logs.
     property string logDenied: "off"
     property bool showLog: false
+    // The ssh server: running, whether root may log in, whether passwords
+    // are taken, and how many keys this account lists in authorized_keys.
+    property bool sshOn: false
+    property bool sshRoot: true
+    property bool sshPasswords: true
+    property int sshKeys: 0
     // The custom rule being added, until firewalld answers.
     property string pendingCustom: ""
 
@@ -125,6 +132,11 @@ Panel {
         command: ["sh", "-c", [
             "echo \"state: $(firewall-cmd --state 2>&1)\"",
             "echo \"logdenied: $(firewall-cmd --get-log-denied 2>/dev/null)\"",
+            "echo \"sshd: $(systemctl is-active sshd.service 2>/dev/null)\"",
+            "c=/etc/ssh/sshd_config.d/10-niwaniwa.conf",
+            "echo \"sshroot: $(sed -n 's/^PermitRootLogin //p' $c 2>/dev/null)\"",
+            "echo \"sshpasswords: $(sed -n 's/^PasswordAuthentication //p' $c 2>/dev/null)\"",
+            "echo \"sshkeys: $(grep -cE '^(ssh-|ecdsa-|sk-)' ~/.ssh/authorized_keys 2>/dev/null || echo 0)\"",
             "zone=$(firewall-cmd --get-default-zone) || exit 0",
             "echo \"zone: $zone\"",
             "echo \"zones: $(firewall-cmd --get-zones)\"",
@@ -149,6 +161,11 @@ Panel {
                 const words = key => (f[key] ?? "").split(/\s+/).filter(w => w !== "");
                 panel.running = f.state === "running";
                 panel.logDenied = f.logdenied ?? "off";
+                panel.sshOn = f.sshd === "active";
+                // Without niwaniwa's file, Fedora's defaults: root with a key, passwords taken.
+                panel.sshRoot = (f.sshroot || "prohibit-password") !== "no";
+                panel.sshPasswords = (f.sshpasswords || "yes") === "yes";
+                panel.sshKeys = parseInt(f.sshkeys) || 0;
                 panel.zone = f.zone ?? "";
                 panel.zones = words("zones");
                 panel.services = words("services");
@@ -178,6 +195,14 @@ Panel {
         message = "";
         change.command = ["sh", "-c", "firewall-cmd \"$@\" && firewall-cmd --permanent \"$@\"", "sh", ...args];
         change.running = true;
+    }
+
+    // Sets the ssh server through niwaniwa-admin: on, root login, passwords.
+    function setSsh(on, root, passwords) {
+        message = "";
+        power.command = ["pkexec", "/usr/libexec/niwaniwa-admin", "ssh", on ? "on" : "off",
+                         root ? "yes" : "no", passwords ? "yes" : "no"];
+        power.running = true;
     }
 
     // Switches firewalld on or off, now and at boot.
@@ -424,6 +449,51 @@ Panel {
                         rulePort.text = "";
                         ruleAddress.text = "";
                     }
+                }
+            }
+        }
+    }
+
+    Group {
+        title: "SSH"
+        description: panel.sshKeys > 0
+            ? "Keys in your ~/.ssh/authorized_keys: " + panel.sshKeys + "."
+            : "No key in your ~/.ssh/authorized_keys yet: add one from the other computer (ssh-copy-id) before turning on keys only."
+
+        Option {
+            label: "Allow ssh connections"
+            description: "Runs the ssh server and lets ssh in through the firewall."
+            Switch {
+                checked: panel.sshOn
+                enabled: !power.running
+                onToggled: {
+                    panel.setSsh(checked, panel.sshRoot, panel.sshPasswords);
+                    checked = Qt.binding(() => panel.sshOn);
+                }
+            }
+        }
+        Option {
+            label: "Root may log in"
+            description: "With a key only, never a password."
+            Switch {
+                checked: panel.sshRoot
+                enabled: !power.running
+                onToggled: {
+                    panel.setSsh(panel.sshOn, checked, panel.sshPasswords);
+                    checked = Qt.binding(() => panel.sshRoot);
+                }
+            }
+        }
+        Option {
+            label: "Keys only"
+            description: "No passwords over ssh; logging in at this computer still takes yours."
+            Switch {
+                checked: !panel.sshPasswords
+                // Turning it on with no key would shut this account out over ssh.
+                enabled: !power.running && (panel.sshKeys > 0 || !checked)
+                onToggled: {
+                    panel.setSsh(panel.sshOn, panel.sshRoot, !checked);
+                    checked = Qt.binding(() => !panel.sshPasswords);
                 }
             }
         }

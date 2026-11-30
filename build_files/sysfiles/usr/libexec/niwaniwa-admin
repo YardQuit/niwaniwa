@@ -17,11 +17,20 @@
 #   pkexec /usr/libexec/niwaniwa-admin firewall <on|off>
 #       starts firewalld and starts it at every boot, or stops it and
 #       leaves it stopped.
+#   pkexec /usr/libexec/niwaniwa-admin ssh <on|off> <root-login> <passwords>
+#       the ssh server: on starts sshd now and at every boot and lets ssh in
+#       through firewalld's zone, off stops it and takes ssh out again.
+#       root-login and passwords are yes or no: whether root may log in at
+#       all (always with a key only), and whether passwords are taken
+#       besides keys for everyone else. Written to
+#       /etc/ssh/sshd_config.d/10-niwaniwa.conf and checked with sshd -t; a
+#       file sshd rejects is not kept.
 #
 # Only niwaniwa's own files are written: /etc/niwaniwa/auth, which holds the
 # choices, /etc/pam.d/niwaniwa-auth-<service>, which the service's PAM file
 # includes before its password line (build.sh adds that line),
 # /etc/niwaniwa/hyprlock-auth.conf for hyprlock's own fingerprint reader,
+# /etc/ssh/sshd_config.d/10-niwaniwa.conf for the ssh server's choices,
 # and /etc/niwaniwa/u2f_keys, the registered security keys, kept where only
 # root can change them so that nothing in a session can add a key of its
 # own. Every argument is checked before anything is written.
@@ -43,9 +52,14 @@ PAM_DIR="${ROOT}/etc/pam.d"
 ## The origin both pamu2fcfg and pam_u2f use, fixed so that renaming the
 ## computer does not orphan the keys.
 ORIGIN="pam://niwaniwa"
-## The tests put a stand-in for systemctl here; root always runs the real one.
-SYSTEMCTL="systemctl"
-[ -z "${ROOT}" ] || SYSTEMCTL="${NIWANIWA_ADMIN_SYSTEMCTL:-false}"
+SSHD_CONF="${ROOT}/etc/ssh/sshd_config.d/10-niwaniwa.conf"
+## The tests put stand-ins for these here; root always runs the real ones.
+SYSTEMCTL="systemctl" FIREWALL_CMD="firewall-cmd" SSHD="/usr/sbin/sshd"
+if [ -n "${ROOT}" ]; then
+    SYSTEMCTL="${NIWANIWA_ADMIN_SYSTEMCTL:-false}"
+    FIREWALL_CMD="${NIWANIWA_ADMIN_FIREWALL_CMD:-false}"
+    SSHD="${NIWANIWA_ADMIN_SSHD:-false}"
+fi
 
 caller() {  # prints the name of the account that ran pkexec
     local uid="${PKEXEC_UID:-}"
@@ -144,6 +158,42 @@ case "${1:-}" in
         { other_keys "${user}"; [ -z "${rest}" ] || paste -sd ':' <<< "${rest}" | sed "s/^/${user}:/"; } \
             | write_file "${KEYS}" 0644
         ;;
+    ssh)
+        [ $# -eq 4 ] || die "usage: ssh <on|off> <root-login yes|no> <passwords yes|no>"
+        [[ $2 =~ ^(on|off)$ ]] || die "not on or off: $2"
+        [[ $3 =~ ^(yes|no)$ ]] || die "root-login is not yes or no: $3"
+        [[ $4 =~ ^(yes|no)$ ]] || die "passwords is not yes or no: $4"
+        ## Root, when allowed, comes in with a key only, as Fedora's default
+        ## has it; a password for root over ssh is never offered.
+        root_login=no
+        [ "$3" = no ] || root_login=prohibit-password
+        ## The old file comes back if sshd rejects the new one. sshd -t wants
+        ## a host key, which is only made at sshd's first start, so a
+        ## throwaway one stands in for it.
+        [ ! -f "${SSHD_CONF}" ] || cp -p "${SSHD_CONF}" "${SSHD_CONF}.old"
+        printf '%s\n' "# Written by niwaniwa-admin (Settings > Firewall); replaced when a choice changes." \
+            "PermitRootLogin ${root_login}" "PasswordAuthentication $4" "KbdInteractiveAuthentication $4" \
+            "PubkeyAuthentication yes" | write_file "${SSHD_CONF}" 0644
+        hostkey="$(mktemp -d)"
+        ssh-keygen -q -t ed25519 -N '' -f "${hostkey}/key" 2>/dev/null || true
+        if ! "${SSHD}" -t -h "${hostkey}/key" >/dev/null 2>&1; then
+            rm -rf "${hostkey}"
+            if [ -f "${SSHD_CONF}.old" ]; then mv "${SSHD_CONF}.old" "${SSHD_CONF}"; else rm -f "${SSHD_CONF}"; fi
+            die "sshd does not accept these settings"
+        fi
+        rm -rf "${hostkey}" "${SSHD_CONF}.old"
+        ## firewall-cmd fails when firewalld is off; there is then nothing to open.
+        if [ "$2" = on ]; then
+            "${SYSTEMCTL}" enable --now sshd.service
+            "${SYSTEMCTL}" try-reload-or-restart sshd.service
+            "${FIREWALL_CMD}" --add-service=ssh >/dev/null 2>&1 || true
+            "${FIREWALL_CMD}" --permanent --add-service=ssh >/dev/null 2>&1 || true
+        else
+            "${SYSTEMCTL}" disable --now sshd.service
+            "${FIREWALL_CMD}" --remove-service=ssh >/dev/null 2>&1 || true
+            "${FIREWALL_CMD}" --permanent --remove-service=ssh >/dev/null 2>&1 || true
+        fi
+        ;;
     firewall)
         [ $# -eq 2 ] || die "usage: firewall <on|off>"
         case "$2" in
@@ -153,6 +203,7 @@ case "${1:-}" in
         esac
         ;;
     *)
-        die "usage: auth <service> <methods> | key-add <credential> | key-remove <number> | firewall <on|off>"
+        die "usage: auth <service> <methods> | key-add <credential> | key-remove <number> | firewall <on|off>" \
+            "| ssh <on|off> <root-login> <passwords>"
         ;;
 esac
