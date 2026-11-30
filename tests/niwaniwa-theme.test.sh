@@ -49,6 +49,9 @@ make_theme "${NIWANIWA_DATA_DIR}/themes/ao-light" light "1-ao-white.png"
 
 echo "settings"
 check "the default theme is ao" "ao" "$(niwaniwa-settings get theme)"
+niwaniwa-settings get theme >/dev/null \
+    && ok "get succeeds before the account has a settings file" \
+    || fail "get succeeds before the account has a settings file"
 niwaniwa-settings set theme ao-light
 check "set writes the account's file" "theme=ao-light" "$(cat "${XDG_CONFIG_HOME}/niwaniwa/settings")"
 check "the account's value wins" "ao-light" "$(niwaniwa-settings get theme)"

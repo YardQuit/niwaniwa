@@ -21,7 +21,8 @@ DEFAULTS="${NIWANIWA_DATA_DIR:-/usr/share/niwaniwa}/settings"
 USER_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/niwaniwa/settings"
 
 all() {  # prints key=value for every setting, the account's value winning
-    cat "${DEFAULTS}" "${USER_FILE}" 2>/dev/null \
+    ## The account's file may not exist yet; that is no failure.
+    { cat "${DEFAULTS}"; [ ! -f "${USER_FILE}" ] || cat "${USER_FILE}"; } \
         | sed -nE 's/^[[:space:]]*([A-Za-z0-9_]+)[[:space:]]*=[[:space:]]*(.*[^[:space:]])?[[:space:]]*$/\1=\2/p' \
         | awk -F= '{ value[$1] = substr($0, length($1) + 2); if (!($1 in seen)) { seen[$1] = 1; order[++n] = $1 } }
                    END { for (i = 1; i <= n; i++) print order[i] "=" value[order[i]] }'
