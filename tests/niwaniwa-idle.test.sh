@@ -45,15 +45,14 @@ cat > "${WORK}/stubs/udevadm" <<STUB
 #!/usr/bin/bash
 exec cat "${WORK}/events"
 STUB
-for stub in qs; do printf '#!/usr/bin/bash\n' > "${WORK}/stubs/${stub}"; done
+printf '#!/usr/bin/bash\n' > "${WORK}/stubs/qs"
 chmod +x "${WORK}/stubs/"*
 export PATH="${BIN}:${WORK}/stubs:${PATH}"
 
 # Waits up to 5 s until hypridle has been started $1 times, then prints the
 # configuration of the last start.
 config_after() {
-    local i
-    for i in $(seq 50); do
+    for _ in $(seq 50); do
         [ "$(wc -l 2>/dev/null < "${WORK}/starts" || echo 0)" -ge "$1" ] && break
         sleep 0.1
     done

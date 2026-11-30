@@ -85,7 +85,12 @@ jobs:
           # glob must vanish rather than reach ShellCheck as a literal path
           # that does not exist.
           shopt -s nullglob
-          files=(build_files/build.sh scripts/*.sh tests/*.sh packages/*.sh build_files/sysfiles/usr/bin/*)
+          files=(build_files/build.sh scripts/*.sh tests/*.sh packages/*.sh)
+          # usr/bin holds programs in other languages too (the Bluetooth agent
+          # is Python), so its scripts are picked by their first line.
+          for f in build_files/sysfiles/usr/bin/*; do
+            if head -n 1 "${f}" | grep -Eq '^#!/usr/bin/(env )?(ba)?sh'; then files+=("${f}"); fi
+          done
           shellcheck --severity=warning --exclude=SC1090 "${files[@]}"
 
       # None of these files is read by anything until much later: the workflows

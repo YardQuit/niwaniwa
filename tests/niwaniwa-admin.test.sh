@@ -33,7 +33,8 @@ refused() {  # $1: description, then the arguments
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
-export NIWANIWA_ADMIN_ROOT="${WORK}" PKEXEC_UID="$(id -u)"
+PKEXEC_UID="$(id -u)"
+export NIWANIWA_ADMIN_ROOT="${WORK}" PKEXEC_UID
 ME="$(id -un)"
 K1="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1,BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB1,es256,+presence"
 K2="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA2,BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB2,es256,+presence"
@@ -86,7 +87,7 @@ refused "a number that is not one is refused" key-remove '1d'
 "${ADMIN}" key-remove 1
 check "removing the last removes the account's line" "0" "$(grep -c "^${ME}:" "${WORK}/etc/niwaniwa/u2f_keys")"
 PKEXEC_UID=abc refused "a caller that is not a number is refused" key-add "${K3}"
-NIWANIWA_ADMIN_ROOT= refused "without pkexec or a test root it refuses" auth sudo none
+NIWANIWA_ADMIN_ROOT='' refused "without pkexec or a test root it refuses" auth sudo none
 
 echo "firewall"
 printf '#!/bin/sh\necho "$@" >> "%s"\n' "${WORK}/systemctl.log" > "${WORK}/systemctl"
