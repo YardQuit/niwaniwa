@@ -36,6 +36,10 @@ font=
 font_size=
 bar_font=
 bar_font_size=
+# The terminals' font and its size in points, for kitty, Alacritty, Ghostty,
+# foot and WezTerm. Empty means each terminal's own: Cascadia Mono NF.
+terminal_font=
+terminal_font_size=
 
 # Stay awake: true keeps the screensaver, the screens' turning off and
 # suspending from coming while idle, until it is false again. The power

@@ -193,7 +193,7 @@ QuickShell like the bar and in the same colours. Its panels:
 
 | Panel | What it changes |
 | --- | --- |
-| Appearance | The theme, the wallpaper among the theme's backgrounds and your pictures in `~/Pictures/Wallpapers`, and the fonts: the system's (the shell, Settings, the launcher and, once chosen, GTK applications) and the top bar's, each a family and a size. |
+| Appearance | The theme, the wallpaper among the theme's backgrounds and your pictures in `~/Pictures/Wallpapers`, and the fonts: the system's (the shell, Settings, the launcher and, once chosen, GTK applications), the top bar's and the terminals', each a family and a size. |
 | Top bar | Which items the bar shows, on which side and in what order: workspaces, layout, window title, tray, network, Bluetooth, volume, battery, clock, power menu and each installed applet. |
 | Displays | Where the screens stand, dragged in a map of them that snaps to their edges, and each screen's resolution, scale, orientation (turned and flipped) and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. |
 | Sound | Output and input devices, their volume and mute, and each playing application's volume. |
@@ -231,6 +231,7 @@ changes one. The bar follows a change at once.
 | `pointer_acceleration`, `left_handed` | `true`, `false` | |
 | `mouse_natural_scroll`, `touchpad_natural_scroll` | `false`, `true` | |
 | `touchpad_tap_to_click`, `touchpad_disable_while_typing` | `true`, `true` | |
+| `terminal_font`, `terminal_font_size` | (empty) | The terminals' font and size in points; empty is each terminal's own. |
 
 The keyboard, mouse and touchpad settings are read by `niwaniwa.lua`, and
 `niwaniwa-settings set` reloads Hyprland when one changes; lines of your own
@@ -265,6 +266,27 @@ open windows at once; the colours reach a window when its application next
 starts. Flatpak's GTK applications follow too: the first `niwaniwa-theme
 apply` lets every Flatpak application read the two GTK folders (`flatpak
 override --user`; `flatpak override --user --reset` undoes it).
+
+The terminals follow the theme as well, whether they are installed yet or
+not, so one installed later starts in the theme. `niwaniwa-theme` writes the
+theme's colours and the `terminal_font` setting to a `niwaniwa-theme` file
+in each terminal's folder under `~/.config`, and adds one line to its config
+that loads it, keeping the rest:
+
+| Terminal | Config | Line added |
+| --- | --- | --- |
+| kitty | `kitty/kitty.conf` | `include niwaniwa-theme.conf` (open windows reload) |
+| Alacritty | `alacritty/alacritty.toml` | `general.import = [".../niwaniwa-theme.toml"]` |
+| Ghostty | `ghostty/config` (or `config.ghostty`) | `config-file = ?.../niwaniwa-theme` |
+| foot | `foot/foot.ini` | `include=.../niwaniwa-theme.ini` |
+| WezTerm | `wezterm/wezterm.lua` | written only if you have none; otherwise add `require("niwaniwa")(config)` (the file is `niwaniwa.lua`) |
+
+An `alacritty.toml` that has a `[general]` table or an import of its own is
+left alone; add the theme file to its `import` list yourself. A theme may
+ship Omarchy's `kitty.conf`, `alacritty.toml` or `ghostty.conf`, which are
+then used as they are. Otherwise the 16 colours are the theme's `color0` to
+`color15` when it has them, or else its named colours (`red`,
+`bright_red`, ...).
 
 **Your own configuration.** The defaults live in the image, in
 `/usr/share/niwaniwa/hypr/niwaniwa.lua`, and are replaced by every update.

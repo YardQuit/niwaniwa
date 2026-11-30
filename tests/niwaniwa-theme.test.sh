@@ -166,6 +166,101 @@ niwaniwa-theme ao-light >/dev/null
 check "switching theme drops the chosen wallpaper" "" "$(niwaniwa-settings get wallpaper)"
 niwaniwa-theme ao >/dev/null
 
+echo "terminals"
+T="${NIWANIWA_DATA_DIR}/themes/full"
+make_theme "${T}" dark "1.png"
+printf 'red = "#aa0000"\nbright_red = "#ff0000"\ngreen = "#00aa00"\ncolor4 = "#0000aa"\n' >> "${T}/colors.toml"
+printf 'lighter_background = "#222222"\nmuted = "#888888"\nselection = "#333333"\n' >> "${T}/colors.toml"
+mkdir -p "${XDG_CONFIG_HOME}/kitty"
+printf 'font_size 14\n' > "${XDG_CONFIG_HOME}/kitty/kitty.conf"
+: > "${LOG}"
+niwaniwa-theme full >/dev/null
+K="${XDG_CONFIG_HOME}/kitty"
+grep -qx 'color1 #aa0000' "${K}/niwaniwa-theme.conf" && ok "kitty's red comes from the theme" \
+    || fail "kitty's red comes from the theme"
+grep -qx 'color9 #ff0000' "${K}/niwaniwa-theme.conf" && ok "kitty's bright red is bright_red" \
+    || fail "kitty's bright red is bright_red"
+grep -qx 'color10 #00aa00' "${K}/niwaniwa-theme.conf" && ok "a missing bright colour is the plain one" \
+    || fail "a missing bright colour is the plain one"
+grep -qx 'color4 #0000aa' "${K}/niwaniwa-theme.conf" && ok "a theme's color4 is used as it is" \
+    || fail "a theme's color4 is used as it is"
+grep -qx 'color0 #222222' "${K}/niwaniwa-theme.conf" && ok "a dark theme's black is its raised background" \
+    || fail "a dark theme's black is its raised background"
+grep -qx 'color3 #ffffff' "${K}/niwaniwa-theme.conf" && ok "a colour the theme lacks is its text colour" \
+    || fail "a colour the theme lacks is its text colour"
+grep -qx 'selection_background #333333' "${K}/niwaniwa-theme.conf" && ok "kitty's selection is the theme's" \
+    || fail "kitty's selection is the theme's"
+check "kitty.conf includes the theme first and keeps its own lines" "include niwaniwa-theme.conf|font_size 14" \
+    "$(paste -sd '|' "${K}/kitty.conf")"
+grep -q '^pkill -USR1 -x kitty' "${LOG}" && ok "open kitty windows reload" || fail "open kitty windows reload"
+niwaniwa-theme apply
+check "applying again does not repeat kitty's include" "1" "$(grep -c '^include' "${K}/kitty.conf")"
+grep -qx 'red = "#aa0000"' "${XDG_CONFIG_HOME}/alacritty/niwaniwa-theme.toml" \
+    && ok "Alacritty gets the theme's colours" || fail "Alacritty gets the theme's colours"
+check "a new alacritty.toml imports them" \
+    "general.import = [\"${XDG_CONFIG_HOME}/alacritty/niwaniwa-theme.toml\"]" \
+    "$(cat "${XDG_CONFIG_HOME}/alacritty/alacritty.toml")"
+printf '[general]\nlive_config_reload = true\n' > "${XDG_CONFIG_HOME}/alacritty/alacritty.toml"
+niwaniwa-theme apply
+check "an alacritty.toml with a [general] table is left alone" "[general]|live_config_reload = true" \
+    "$(paste -sd '|' "${XDG_CONFIG_HOME}/alacritty/alacritty.toml")"
+grep -qx 'palette = 1=#aa0000' "${XDG_CONFIG_HOME}/ghostty/niwaniwa-theme" \
+    && ok "Ghostty gets the theme's colours" || fail "Ghostty gets the theme's colours"
+check "Ghostty's config loads them" "config-file = ?${XDG_CONFIG_HOME}/ghostty/niwaniwa-theme" \
+    "$(cat "${XDG_CONFIG_HOME}/ghostty/config")"
+grep -qx 'regular1=aa0000' "${XDG_CONFIG_HOME}/foot/niwaniwa-theme.ini" \
+    && ok "foot gets the colours without the #" || fail "foot gets the colours without the #"
+check "foot.ini includes them" "include=${XDG_CONFIG_HOME}/foot/niwaniwa-theme.ini" \
+    "$(cat "${XDG_CONFIG_HOME}/foot/foot.ini")"
+grep -q '^ansi = \["#222222", "#aa0000", "#00aa00", "#ffffff", "#0000aa"' \
+    "${XDG_CONFIG_HOME}/wezterm/colors/niwaniwa.toml" \
+    && ok "WezTerm gets a niwaniwa colour scheme" || fail "WezTerm gets a niwaniwa colour scheme"
+grep -qx 'require("niwaniwa")(config)' "${XDG_CONFIG_HOME}/wezterm/wezterm.lua" \
+    && ok "a new wezterm.lua loads niwaniwa.lua" || fail "a new wezterm.lua loads niwaniwa.lua"
+grep -qx '    config.color_scheme = "niwaniwa"' "${XDG_CONFIG_HOME}/wezterm/niwaniwa.lua" \
+    && ok "niwaniwa.lua picks the scheme" || fail "niwaniwa.lua picks the scheme"
+grep -q 'font' "${K}/niwaniwa-theme.conf" && fail "no terminal font is set while the setting is empty" \
+    || ok "no terminal font is set while the setting is empty"
+: > "${LOG}"
+niwaniwa-settings set terminal_font "Fira Code" terminal_font_size 12.5
+grep -qx 'font_family Fira Code' "${K}/niwaniwa-theme.conf" && grep -qx 'font_size 12.5' "${K}/niwaniwa-theme.conf" \
+    && ok "the terminal font reaches kitty" || fail "the terminal font reaches kitty"
+grep -q '^pkill -USR1 -x kitty' "${LOG}" && ok "a terminal font change reloads kitty" \
+    || fail "a terminal font change reloads kitty"
+grep -q 'swaybg' "${LOG}" && fail "a terminal font change leaves the wallpaper alone" \
+    || ok "a terminal font change leaves the wallpaper alone"
+grep -qx 'family = "Fira Code"' "${XDG_CONFIG_HOME}/alacritty/niwaniwa-theme.toml" \
+    && grep -qx 'size = 12.5' "${XDG_CONFIG_HOME}/alacritty/niwaniwa-theme.toml" \
+    && ok "the terminal font reaches Alacritty" || fail "the terminal font reaches Alacritty"
+grep -qx 'font-family = Fira Code' "${XDG_CONFIG_HOME}/ghostty/niwaniwa-theme" \
+    && ok "the terminal font reaches Ghostty" || fail "the terminal font reaches Ghostty"
+check "foot's font comes before its colours" "font=Fira Code:size=12.5|[colors]" \
+    "$(grep -E '^(font=|\[colors\])' "${XDG_CONFIG_HOME}/foot/niwaniwa-theme.ini" | paste -sd '|')"
+grep -qx '    config.font = wezterm.font("Fira Code")' "${XDG_CONFIG_HOME}/wezterm/niwaniwa.lua" \
+    && ok "the terminal font reaches WezTerm" || fail "the terminal font reaches WezTerm"
+niwaniwa-settings set terminal_font "" terminal_font_size 13
+check "a size alone gives foot the monospace font" "font=monospace:size=13" \
+    "$(grep '^font=' "${XDG_CONFIG_HOME}/foot/niwaniwa-theme.ini")"
+niwaniwa-settings set terminal_font_size "big"
+grep -q 'font_size' "${K}/niwaniwa-theme.conf" && fail "a size that is not a number is ignored" \
+    || ok "a size that is not a number is ignored"
+niwaniwa-settings set terminal_font_size ""
+printf 'return {}\n' > "${XDG_CONFIG_HOME}/wezterm/wezterm.lua"
+niwaniwa-theme apply
+check "an account's own wezterm.lua is kept" "return {}" "$(cat "${XDG_CONFIG_HOME}/wezterm/wezterm.lua")"
+printf 'background #010203\n' > "${T}/kitty.conf"
+niwaniwa-theme apply
+check "a theme's own kitty.conf is used as it is" "background #010203" "$(cat "${K}/niwaniwa-theme.conf")"
+make_theme "${NIWANIWA_DATA_DIR}/themes/pale" light "1.png"
+printf 'light_foreground = "#424242"\nmuted = "#6a7282"\n' >> "${NIWANIWA_DATA_DIR}/themes/pale/colors.toml"
+niwaniwa-theme pale >/dev/null
+grep -qx 'color0 #424242' "${K}/niwaniwa-theme.conf" && ok "a light theme's black is dark text" \
+    || fail "a light theme's black is dark text"
+grep -qx 'color7 #6a7282' "${K}/niwaniwa-theme.conf" && ok "a light theme's white is a grey" \
+    || fail "a light theme's white is a grey"
+
+niwaniwa-theme ao >/dev/null
+
 if niwaniwa-theme no-such-theme 2>/dev/null; then
     fail "an unknown theme is refused"
 else

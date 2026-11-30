@@ -14,7 +14,8 @@
 # "key=value" lines. The bar notices a change at once; the theme is applied
 # by niwaniwa-theme, the idle times and locking by niwaniwa-idle, which is
 # told here, the keyboard, mouse and touchpad by niwaniwa.lua, reloaded
-# here, and the font of GTK applications by niwaniwa-theme fonts.
+# here, the font of GTK applications by niwaniwa-theme fonts, and the
+# terminal font by niwaniwa-theme terminals.
 set -euo pipefail
 
 ## NIWANIWA_DATA_DIR replaces /usr/share/niwaniwa, for the tests.
@@ -53,6 +54,7 @@ case "${1:-}" in
         idle=0
         input=0
         fonts=0
+        terminals=0
         for ((i = 0; i < $#; i += 2)); do
             key="${args[i]}"
             { grep -vE "^[[:space:]]*${key}[[:space:]]*=" "${USER_FILE}.new" || true; echo "${key}=${args[i + 1]}"; } \
@@ -62,6 +64,7 @@ case "${1:-}" in
                 screensaver_*|screen_off_*|suspend_*|lock_on|stay_awake) idle=1 ;;
                 kb_*|repeat_*|pointer_*|mouse_*|touchpad_*|left_handed) input=1 ;;
                 font|font_size) fonts=1 ;;
+                terminal_font|terminal_font_size) terminals=1 ;;
             esac
         done
         mv "${USER_FILE}.new" "${USER_FILE}"
@@ -72,6 +75,7 @@ case "${1:-}" in
         [ "${input}" = 0 ] || hyprctl reload >/dev/null 2>&1 || true
         ## GTK takes its font from gsettings; the shell reads the setting itself.
         [ "${fonts}" = 0 ] || niwaniwa-theme fonts 2>/dev/null || true
+        [ "${terminals}" = 0 ] || niwaniwa-theme terminals 2>/dev/null || true
         ;;
     *)
         echo "Usage: niwaniwa-settings [get <key> | set <key> <value> ...]" >&2

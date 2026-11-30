@@ -1,7 +1,7 @@
 // Appearance: the theme, the wallpaper among the theme's backgrounds and
-// the pictures in ~/Pictures/Wallpapers, and the fonts of the system and of
-// the top bar. Changes go through niwaniwa-theme and the settings, as they
-// would from a terminal.
+// the pictures in ~/Pictures/Wallpapers, and the fonts of the system, the
+// top bar and the terminals. Changes go through niwaniwa-theme and the
+// settings, as they would from a terminal.
 
 import QtQuick
 import QtQuick.Layouts
@@ -126,15 +126,28 @@ Panel {
         }
     }
 
-    // A font family from those installed, the first entry meaning the
-    // setting is empty, and a size in pixels; both saved as settings.
+    // Monospace font families, as fontconfig lists them, for the terminals.
+    property var monoFamilies: []
+
+    Process {
+        running: true
+        command: ["fc-list", ":spacing=mono", "family"]
+        stdout: StdioCollector {
+            onStreamFinished: panel.monoFamilies = [...new Set(text.split("\n")
+                .map(l => l.split(",")[0].trim()).filter(f => f !== ""))].sort()
+        }
+    }
+
+    // A font family from those given, the first entry meaning the setting is
+    // empty, and a size in the unit given; both saved as settings.
     component FontChoice: RowLayout {
         id: choice
         required property string familyKey
         required property string sizeKey
         required property string unset
         required property int defaultSize
-        readonly property var families: Qt.fontFamilies()
+        property var families: Qt.fontFamilies()
+        property string unit: "px"
 
         spacing: 8
 
@@ -148,7 +161,7 @@ Panel {
             from: 8
             to: 32
             value: Theme.size(Settings.values[choice.sizeKey], choice.defaultSize)
-            textFromValue: v => v + " px"
+            textFromValue: v => v + " " + choice.unit
             valueFromText: t => parseInt(t) || choice.defaultSize
             onValueModified: Settings.save({ [choice.sizeKey]: value })
         }
@@ -175,6 +188,18 @@ Panel {
                 sizeKey: "bar_font_size"
                 unset: "Same as the system"
                 defaultSize: Theme.fontSize
+            }
+        }
+        Option {
+            label: "Terminal"
+            description: "kitty, Alacritty, Ghostty, foot and WezTerm; the size in points."
+            FontChoice {
+                familyKey: "terminal_font"
+                sizeKey: "terminal_font_size"
+                unset: "Cascadia Mono NF"
+                defaultSize: 11
+                families: panel.monoFamilies
+                unit: "pt"
             }
         }
     }

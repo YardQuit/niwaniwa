@@ -8,13 +8,18 @@
 #   niwaniwa-theme next         switch to the next theme in the list
 #   niwaniwa-theme apply        apply the current theme (run at login)
 #   niwaniwa-theme fonts        give GTK applications the "font" setting
+#   niwaniwa-theme terminals    give the terminals the theme and terminal font
 #
 # A theme is a folder in Omarchy's theme format, looked for first in
 # ~/.config/niwaniwa/themes/ and then in /usr/share/niwaniwa/themes/:
 #
-#   colors.toml    the palette; the bar and GTK applications take
-#                  their colours from it, and its "mode" (dark or light) sets
-#                  GTK's colour scheme
+#   colors.toml    the palette; the bar, GTK applications and the terminals
+#                  (kitty, Alacritty, Ghostty, foot, WezTerm) take their
+#                  colours from it, and its "mode" (dark or light) sets GTK's
+#                  colour scheme
+#   kitty.conf, alacritty.toml, ghostty.conf
+#                  a terminal's colours as the theme's author made them,
+#                  used in place of those written from colors.toml
 #   hyprland.lua   window border colours, loaded by niwaniwa.lua
 #   backgrounds/   the first image, by name, is the wallpaper, unless the
 #                  "wallpaper" setting names another image
@@ -23,7 +28,8 @@
 # The choice is the "theme" setting (see niwaniwa-settings). The bar follows
 # it by itself; Hyprland is reloaded for the borders, and GTK's settings and
 # colours (in ~/.config/gtk-4.0 and gtk-3.0, which Flatpak applications are
-# allowed to read) and the wallpaper are set here.
+# allowed to read), the terminals' colour files and the wallpaper are set
+# here.
 set -euo pipefail
 
 USER_THEMES="${XDG_CONFIG_HOME:-$HOME/.config}/niwaniwa/themes"
@@ -48,22 +54,39 @@ dir_of() {  # $1: theme name; prints its folder, the account's first
     return 1
 }
 
-color() {  # $1: colors.toml, $2: key, $3: fallback key; prints "#rrggbb", or nothing if neither is set
-    local hex
-    hex="$(sed -nE "s/^$2[[:space:]]*=[[:space:]]*\"#([0-9a-fA-F]{6})\".*/\1/p" "$1")"
-    if [ -z "${hex}" ] && [ -n "${3:-}" ]; then
-        hex="$(sed -nE "s/^$3[[:space:]]*=[[:space:]]*\"#([0-9a-fA-F]{6})\".*/\1/p" "$1")"
-    fi
-    [ -n "${hex}" ] && printf '#%s' "${hex}"
+color() {  # $1: colors.toml, then keys; prints "#rrggbb" for the first key set, or nothing if none is
+    local toml="$1" key hex
+    shift
+    for key in "$@"; do
+        hex="$(sed -nE "s/^${key}[[:space:]]*=[[:space:]]*\"#([0-9a-fA-F]{6})\".*/\1/p" "${toml}")"
+        if [ -n "${hex}" ]; then
+            printf '#%s' "${hex}"
+            return 0
+        fi
+    done
     return 0
 }
 
+include_line() {  # $1: file, $2: line; puts the line first in the file unless it is there, keeping the rest
+    grep -qsxF "$2" "$1" && return 0
+    mkdir -p "$(dirname "$1")"
+    { echo "$2"; [ -f "$1" ] && cat "$1"; } > "$1.new"
+    mv "$1.new" "$1"
+}
+
+place() {  # $1: file; writes standard input to it through a new file, so no reader sees half of it
+    mkdir -p "$(dirname "$1")"
+    cat > "$1.new"
+    mv "$1.new" "$1"
+}
+
+mode_of() {  # $1: theme folder; prints "light" for a theme whose colors.toml says so, else "dark"
+    if grep -qE '^mode[[:space:]]*=[[:space:]]*"light"' "$1/colors.toml"; then echo light; else echo dark; fi
+}
+
 gtk_import() {  # $1: GTK config folder; makes its gtk.css load niwaniwa.css, keeping the rest of the file
-    local file="$1/gtk.css" line='@import url("niwaniwa.css");'
-    grep -qsxF "${line}" "${file}" && return 0
     ## An @import must come before any other rule, so it goes first.
-    { echo "${line}"; [ -f "${file}" ] && cat "${file}"; } > "${file}.new"
-    mv "${file}.new" "${file}"
+    include_line "$1/gtk.css" '@import url("niwaniwa.css");'
 }
 
 gtk_style() {  # $1: theme folder; writes the theme's colours and square window corners for GTK 4 and GTK 3
@@ -111,7 +134,6 @@ warning_color $(color "${toml}" yellow)
 success_color $(color "${toml}" green)"
 
     for version in 4 3; do
-        mkdir -p "${config}/gtk-${version}.0"
         {
             echo "/* Written by niwaniwa-theme from $1/colors.toml; replaced on every theme change. */"
             [ "${version}" = 4 ] && printf ':root {\n  --window-radius: 0px;\n'
@@ -131,8 +153,7 @@ success_color $(color "${toml}" green)"
                 echo "  border-radius: 0;"
                 echo "}"
             fi
-        } > "${config}/gtk-${version}.0/niwaniwa.css.new"
-        mv "${config}/gtk-${version}.0/niwaniwa.css.new" "${config}/gtk-${version}.0/niwaniwa.css"
+        } | place "${config}/gtk-${version}.0/niwaniwa.css"
         gtk_import "${config}/gtk-${version}.0"
     done
 }
@@ -148,6 +169,176 @@ flatpak_gtk() {  # lets Flatpak's GTK applications take the colours too, once pe
         >/dev/null 2>&1 || true
 }
 
+terminals() {  # $1: theme folder; writes the theme's colours and the terminal font for kitty, Alacritty, Ghostty, foot, WezTerm
+    ## Each terminal gets a niwaniwa-theme file in its config folder and one
+    ## line in its config that loads it, whether it is installed or not, so a
+    ## terminal installed later starts in the theme. The rest of each config is
+    ## the account's and is kept. A theme may ship Omarchy's kitty.conf,
+    ## alacritty.toml or ghostty.conf, which are used as they are.
+    ##
+    ## The "terminal_font" and "terminal_font_size" settings (in points) go in
+    ## the same files; empty leaves each terminal its own, which is the
+    ## fontconfig monospace, Cascadia Mono NF.
+    ##
+    ## The 16 terminal colours are the theme's color0 to color15 when it sets
+    ## them, else its named colours (red, bright_red and so on). Black and white
+    ## fall back to the theme's background and foreground shades: on a dark
+    ## theme black is a raised background and white the text, on a light one
+    ## black is dark text and white a grey that still shows on the paper.
+    local toml="$1/colors.toml" config="${XDG_CONFIG_HOME:-$HOME/.config}"
+    local head fg bg cursor selbg selfg accent tabbg file i family size
+    local -a ansi names=(black red green yellow blue magenta cyan white)
+    fg="$(color "${toml}" foreground)"
+    bg="$(color "${toml}" background)"
+    [ -n "${fg}" ] && [ -n "${bg}" ] || return 0
+    accent="$(color "${toml}" accent blue)"
+    cursor="$(color "${toml}" cursor foreground)"
+    selbg="$(color "${toml}" selection_background selection lighter_background)"
+    selfg="$(color "${toml}" selection_foreground foreground)"
+    tabbg="$(color "${toml}" lighter_background background)"
+    for i in {0..7}; do
+        ansi[i]="$(color "${toml}" "color${i}" "${names[i]}")"
+        ansi[i + 8]="$(color "${toml}" "color$((i + 8))" "bright_${names[i]}" "${names[i]}")"
+    done
+    if [ "$(mode_of "$1")" = "light" ]; then
+        : "${ansi[0]:=$(color "${toml}" light_foreground foreground)}"
+        : "${ansi[8]:=$(color "${toml}" dark_foreground muted)}"
+        : "${ansi[7]:=$(color "${toml}" muted dark_foreground)}"
+        : "${ansi[15]:=$(color "${toml}" muted dark_foreground)}"
+    else
+        : "${ansi[0]:=$(color "${toml}" lighter_background darker_background)}"
+        : "${ansi[8]:=$(color "${toml}" muted dark_foreground)}"
+        : "${ansi[7]:=$(color "${toml}" foreground)}"
+        : "${ansi[15]:=$(color "${toml}" bright_foreground foreground)}"
+    fi
+    for i in {0..15}; do
+        : "${ansi[i]:=${fg}}"
+    done
+    head="# Written by niwaniwa-theme from ${toml}; replaced on every theme change."
+    ## A quote or backslash in a font name would end the string it is written
+    ## into; no font name needs one.
+    family="$(niwaniwa-settings get terminal_font | tr -d '"\\')"
+    size="$(niwaniwa-settings get terminal_font_size)"
+    [[ ${size} =~ ^[0-9]+(\.[0-9]+)?$ ]] || size=""
+
+    ## kitty rereads its config, includes and all, on SIGUSR1.
+    {
+        if [ -f "$1/kitty.conf" ]; then
+            cat "$1/kitty.conf"
+        else
+            echo "${head}"
+            printf 'foreground %s\nbackground %s\n' "${fg}" "${bg}"
+            printf 'cursor %s\ncursor_text_color %s\n' "${cursor}" "${bg}"
+            printf 'selection_foreground %s\nselection_background %s\n' "${selfg}" "${selbg}"
+            printf 'url_color %s\nactive_border_color %s\ninactive_border_color %s\n' "${accent}" "${accent}" "${ansi[8]}"
+            printf 'active_tab_foreground %s\nactive_tab_background %s\n' "${bg}" "${accent}"
+            printf 'inactive_tab_foreground %s\ninactive_tab_background %s\n' "${fg}" "${tabbg}"
+            for i in {0..15}; do printf 'color%s %s\n' "${i}" "${ansi[i]}"; done
+        fi
+        [ -z "${family}" ] || printf 'font_family %s\n' "${family}"
+        [ -z "${size}" ] || printf 'font_size %s\n' "${size}"
+    } | place "${config}/kitty/niwaniwa-theme.conf"
+    include_line "${config}/kitty/kitty.conf" "include niwaniwa-theme.conf"
+    pkill -USR1 -x kitty || true
+
+    ## Alacritty watches its config and the files it imports. TOML allows a
+    ## general.import line at the top only while the file has no [general]
+    ## table or import of its own; such a file is left alone.
+    {
+        if [ -f "$1/alacritty.toml" ]; then
+            cat "$1/alacritty.toml"
+        else
+            echo "${head}"
+            printf '[colors.primary]\nbackground = "%s"\nforeground = "%s"\n\n' "${bg}" "${fg}"
+            printf '[colors.cursor]\ncursor = "%s"\ntext = "%s"\n\n' "${cursor}" "${bg}"
+            printf '[colors.selection]\nbackground = "%s"\ntext = "%s"\n\n' "${selbg}" "${selfg}"
+            echo "[colors.normal]"
+            for i in {0..7}; do printf '%s = "%s"\n' "${names[i]}" "${ansi[i]}"; done
+            printf '\n[colors.bright]\n'
+            for i in {0..7}; do printf '%s = "%s"\n' "${names[i]}" "${ansi[i + 8]}"; done
+        fi
+        [ -z "${size}" ] || printf '\n[font]\nsize = %s\n' "${size}"
+        [ -z "${family}" ] || printf '\n[font.normal]\nfamily = "%s"\n' "${family}"
+    } | place "${config}/alacritty/niwaniwa-theme.toml"
+    file="${config}/alacritty/alacritty.toml"
+    if ! grep -qsF "niwaniwa-theme.toml" "${file}" \
+        && ! grep -qsE '^[[:space:]]*(\[general\]|general\.|import[[:space:]]*=)' "${file}"; then
+        include_line "${file}" "general.import = [\"${config}/alacritty/niwaniwa-theme.toml\"]"
+    fi
+
+    ## Ghostty reads "config.ghostty" from 1.2 on and "config" before; the one
+    ## the account has is used, else "config", which every version reads. The
+    ## "?" lets Ghostty start should the theme file go missing.
+    {
+        if [ -f "$1/ghostty.conf" ]; then
+            cat "$1/ghostty.conf"
+        else
+            echo "${head}"
+            printf 'background = %s\nforeground = %s\n' "${bg}" "${fg}"
+            printf 'cursor-color = %s\ncursor-text = %s\n' "${cursor}" "${bg}"
+            printf 'selection-background = %s\nselection-foreground = %s\n' "${selbg}" "${selfg}"
+            for i in {0..15}; do printf 'palette = %s=%s\n' "${i}" "${ansi[i]}"; done
+        fi
+        [ -z "${family}" ] || printf 'font-family = %s\n' "${family}"
+        [ -z "${size}" ] || printf 'font-size = %s\n' "${size}"
+    } | place "${config}/ghostty/niwaniwa-theme"
+    file="${config}/ghostty/config"
+    [ -f "${config}/ghostty/config.ghostty" ] && file="${config}/ghostty/config.ghostty"
+    include_line "${file}" "config-file = ?${config}/ghostty/niwaniwa-theme"
+
+    ## foot takes colours without the "#", and the include goes first, in the
+    ## main section, as does the font. foot reads its config when a window
+    ## opens.
+    {
+        echo "${head}"
+        if [ -n "${family}${size}" ]; then
+            printf 'font=%s%s\n' "${family:-monospace}" "${size:+:size=${size}}"
+        fi
+        echo "[colors]"
+        printf 'foreground=%s\nbackground=%s\n' "${fg#\#}" "${bg#\#}"
+        printf 'selection-foreground=%s\nselection-background=%s\n' "${selfg#\#}" "${selbg#\#}"
+        for i in {0..7}; do printf 'regular%s=%s\n' "${i}" "${ansi[i]#\#}"; done
+        for i in {0..7}; do printf 'bright%s=%s\n' "${i}" "${ansi[i + 8]#\#}"; done
+    } | place "${config}/foot/niwaniwa-theme.ini"
+    include_line "${config}/foot/foot.ini" "include=${config}/foot/niwaniwa-theme.ini"
+
+    ## WezTerm finds colour schemes in colors/ by name, and its config is a
+    ## Lua program, which loads niwaniwa.lua beside it for the scheme and the
+    ## font. A wezterm.lua is written only for an account without one; one of
+    ## the account's own adds require("niwaniwa")(config) to follow the theme.
+    {
+        echo "${head}"
+        echo "[colors]"
+        printf 'foreground = "%s"\nbackground = "%s"\n' "${fg}" "${bg}"
+        printf 'cursor_bg = "%s"\ncursor_fg = "%s"\ncursor_border = "%s"\n' "${cursor}" "${bg}" "${cursor}"
+        printf 'selection_bg = "%s"\nselection_fg = "%s"\n' "${selbg}" "${selfg}"
+        printf 'ansi = ["%s"]\n' "$(IFS=,; echo "${ansi[*]:0:8}" | sed 's/,/", "/g')"
+        printf 'brights = ["%s"]\n' "$(IFS=,; echo "${ansi[*]:8:8}" | sed 's/,/", "/g')"
+        printf '\n[metadata]\nname = "niwaniwa"\n'
+    } | place "${config}/wezterm/colors/niwaniwa.toml"
+    {
+        echo "-- Written by niwaniwa-theme; replaced on every theme change."
+        echo 'local wezterm = require("wezterm")'
+        echo "return function(config)"
+        echo '    config.color_scheme = "niwaniwa"'
+        [ -z "${family}" ] || printf '    config.font = wezterm.font("%s")\n' "${family}"
+        [ -z "${size}" ] || printf '    config.font_size = %s\n' "${size}"
+        echo '    wezterm.add_to_config_reload_watch_list(wezterm.config_dir .. "/colors/niwaniwa.toml")'
+        echo '    wezterm.add_to_config_reload_watch_list(wezterm.config_dir .. "/niwaniwa.lua")'
+        echo "end"
+    } | place "${config}/wezterm/niwaniwa.lua"
+    if [ ! -f "${config}/wezterm/wezterm.lua" ] && [ ! -f "${HOME}/.wezterm.lua" ]; then
+        place "${config}/wezterm/wezterm.lua" <<'LUA'
+-- Written once by niwaniwa-theme and yours to change. niwaniwa.lua beside it
+-- sets the colours and font from the desktop's theme and settings.
+local wezterm = require("wezterm")
+local config = wezterm.config_builder()
+require("niwaniwa")(config)
+return config
+LUA
+    fi
+}
+
 fonts() {  # gives GTK the "font" setting at "font_size", when one is set
     ## The shell takes the font itself (Theme.qml). GTK keeps its own until a
     ## font is chosen. The size is in pixels, as the shell takes it; GTK's is
@@ -160,25 +351,33 @@ fonts() {  # gives GTK the "font" setting at "font_size", when one is set
     gsettings set org.gnome.desktop.interface font-name "${family} $(( (px * 3 + 2) / 4 ))" || true
 }
 
-apply() {  # sets GTK's colours, font and icons and the wallpaper for the current theme
-    local name dir mode icons wallpaper
+current_dir() {  # prints the current theme's folder, or fails with a message
+    local name
     name="$(niwaniwa-settings get theme)"
-    dir="$(dir_of "${name}")" || { echo "No theme named ${name}" >&2; exit 1; }
+    dir_of "${name}" || { echo "No theme named ${name}" >&2; exit 1; }
+}
 
-    mode="$(sed -nE 's/^mode[[:space:]]*=[[:space:]]*"([a-z]+)".*/\1/p' "${dir}/colors.toml")"
-    if [ "${mode}" = "light" ]; then
+gtk_mode() {  # $1: theme folder; sets dark or light for GTK, and through the portal for Firefox, Chromium and Qt
+    if [ "$(mode_of "$1")" = "light" ]; then
         gsettings set org.gnome.desktop.interface color-scheme prefer-light || true
         gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3 || true
     else
         gsettings set org.gnome.desktop.interface color-scheme prefer-dark || true
         gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark || true
     fi
+    gtk_style "$1"
+}
+
+apply() {  # sets GTK's colours, font and icons, the terminals' colours and the wallpaper for the current theme
+    local dir icons wallpaper
+    dir="$(current_dir)"
+    gtk_mode "${dir}"
 
     icons="$(head -n 1 "${dir}/icons.theme" 2>/dev/null || true)"
     if [ -n "${icons}" ] && [ -d "/usr/share/icons/${icons}" ]; then
         gsettings set org.gnome.desktop.interface icon-theme "${icons}" || true
     fi
-    gtk_style "${dir}"
+    terminals "${dir}"
     fonts
     flatpak_gtk
 
@@ -218,6 +417,10 @@ case "${1:-}" in
     fonts)
         fonts
         ;;
+    terminals)
+        dir="$(current_dir)"
+        terminals "${dir}"
+        ;;
     next)
         current="$(niwaniwa-settings get theme)"
         mapfile -t all < <(names)
@@ -230,7 +433,7 @@ case "${1:-}" in
         switch_to "${next}"
         ;;
     -*)
-        echo "Usage: niwaniwa-theme [<name> | next | apply]" >&2
+        echo "Usage: niwaniwa-theme [<name> | next | apply | fonts | terminals]" >&2
         exit 2
         ;;
     *)
