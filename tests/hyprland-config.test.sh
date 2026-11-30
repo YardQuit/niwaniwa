@@ -10,7 +10,9 @@
 # The image defaults to localhost/niwaniwa:latest; without podman or that
 # image the test is skipped. /usr/share/niwaniwa is mounted read-only from
 # this checkout and HOME is a temporary directory, so nothing of the host's
-# is read.
+# is read. HOME is mounted at /tmp/home: in the image /home leads into /var,
+# which is empty until a machine boots, and crun on the GitHub runner cannot
+# make a mount point through it.
 #
 # set -e is deliberately absent: this reports rather than aborts.
 set -uo pipefail
@@ -35,9 +37,9 @@ chmod -R 0755 "${WORK}"
 
 verify() {  # $1: description, $2: configuration under /usr/share/niwaniwa
     local out
-    out="$(podman run --rm --user 973:973 --network=none -e XDG_RUNTIME_DIR=/tmp/rt -e HOME=/home/test \
+    out="$(podman run --rm --user 973:973 --network=none -e XDG_RUNTIME_DIR=/tmp/rt -e HOME=/tmp/home \
         -v "${ROOT}/build_files/sysfiles/usr/share/niwaniwa:/usr/share/niwaniwa:ro,Z" \
-        -v "${WORK}/home:/home/test:ro,Z" "${IMAGE}" \
+        -v "${WORK}/home:/tmp/home:ro,Z" "${IMAGE}" \
         bash -c "mkdir -m700 -p /tmp/rt; Hyprland --verify-config --config /usr/share/niwaniwa/$2" 2>&1)"
     if grep -qx 'config ok' <<< "${out}"; then
         ok "$1"
