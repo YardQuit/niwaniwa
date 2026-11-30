@@ -71,6 +71,7 @@ window_animations=false
 window_animation_ms=250
 window_blur=false
 window_shadow=false
+window_focus=click
 SETTINGS
 printf 'terminal=SUPER + T, SUPER + code:36\nfloat=\n' > "${WORK}/home/.config/niwaniwa/keybindings"
 cat > "${WORK}/home/.config/niwaniwa/monitors.lua" <<'LUA'

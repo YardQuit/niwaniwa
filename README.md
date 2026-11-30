@@ -194,7 +194,7 @@ QuickShell like the bar and in the same colours. Its panels:
 | Panel | What it changes |
 | --- | --- |
 | Appearance | The theme and whether applications are dark or light, the wallpaper among the theme's backgrounds and your pictures in `~/Pictures/Wallpapers`, and the fonts: the system's (the shell, Settings, the launcher and, once chosen, GTK applications), the top bar's and the terminals', each a family and a size. |
-| Windows | The gaps between windows and at the screen's edges (none by default), the border's width, rounded corners and their radius, shadow and blur, and whether windows animate and for how long. |
+| Windows | Whether the keys go to the window under the pointer or the one last clicked, the gaps between windows and at the screen's edges (none by default), the border's width, rounded corners and their radius, shadow and blur, and whether windows animate and for how long. |
 | Top bar | Which items the bar shows, on which side and in what order: workspaces, layout, window title, tray, network, Bluetooth, volume, battery, clock, power menu and each installed applet. |
 | Displays | Where the screens stand, dragged in a map of them that snaps to their edges, and each screen's resolution, scale, orientation (turned and flipped) and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. |
 | Sound | Output and input devices, their volume and mute, and each playing application's volume. |
@@ -238,6 +238,7 @@ changes one. The bar follows a change at once.
 | `window_border`, `window_rounding` | `2`, `0` | The border's width and the corners' radius in pixels; `0` rounding is square. |
 | `window_animations`, `window_animation_ms` | `true`, `400` | Whether windows animate, and for how many milliseconds. |
 | `window_blur`, `window_shadow` | `true`, `true` | Blur behind see-through windows; shadows. |
+| `window_focus` | `pointer` | Which window takes the keys: `pointer` for the one under the mouse pointer, `click` for the one last clicked. |
 | `terminal_font`, `terminal_font_size` | (empty) | The terminals' font and size in points; empty is each terminal's own. |
 
 The keyboard, mouse, touchpad and window settings are read by

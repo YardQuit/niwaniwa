@@ -95,7 +95,9 @@ hl.config({
     dwindle = { preserve_split = true },
     scrolling = { fullscreen_on_one_column = true },
     misc = { force_default_wallpaper = 0, disable_hyprland_logo = true },
-    input = { follow_mouse = 1 },
+    -- Focus follows the pointer (1), or a click moves it (2), while the
+    -- wheel still scrolls the window under the pointer.
+    input = { follow_mouse = settings.window_focus == "click" and 2 or 1 },
 })
 
 -- Every animation takes window_animation_ms; Hyprland counts in tenths of

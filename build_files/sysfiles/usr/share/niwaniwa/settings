@@ -51,7 +51,9 @@ terminal_font_size=
 # the border's width and the corners' radius, in pixels (0 for square), and
 # whether windows animate and how long that takes in milliseconds, whether a
 # see-through window blurs what is behind it, and whether windows cast a
-# shadow. Settings > Windows writes these.
+# shadow. window_focus is which window takes the keys: "pointer" for the one
+# under the mouse pointer, "click" for the one last clicked. Settings >
+# Windows writes these.
 window_gaps_in=0
 window_gaps_out=0
 window_border=2
@@ -60,6 +62,7 @@ window_animations=true
 window_animation_ms=400
 window_blur=true
 window_shadow=true
+window_focus=pointer
 
 # Stay awake: true keeps the screensaver, the screens' turning off and
 # suspending from coming while idle, until it is false again. The power

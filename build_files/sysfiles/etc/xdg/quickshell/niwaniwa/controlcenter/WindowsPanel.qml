@@ -1,5 +1,5 @@
-// Windows: the gaps between and around windows, the border and the corners,
-// the animations, blur and shadow. Saved as the window_* settings, which
+// Windows: which window has the focus, the gaps between and around windows,
+// the border and the corners, the animations, blur and shadow. Saved as the window_* settings, which
 // niwaniwa.lua applies as Hyprland reloads.
 
 import QtQuick
@@ -11,6 +11,23 @@ import ".."
 Panel {
     id: panel
     title: "Windows"
+
+    Group {
+        title: "Focus"
+
+        Option {
+            id: focusChoice
+            readonly property var choices: ["pointer", "click"]
+            label: "Focus"
+            description: "Which window the keys go to."
+            ComboBox {
+                implicitWidth: 260
+                model: ["The one under the pointer", "The one last clicked"]
+                currentIndex: Math.max(0, focusChoice.choices.indexOf(Settings.values.window_focus ?? "pointer"))
+                onActivated: i => Settings.save({ window_focus: focusChoice.choices[i] })
+            }
+        }
+    }
 
     Group {
         title: "Gaps"
