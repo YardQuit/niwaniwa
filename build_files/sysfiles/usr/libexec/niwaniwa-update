@@ -1,0 +1,59 @@
+#!/usr/bin/bash
+#
+# niwaniwa-update - checks for a newer image and downloads it, for Settings >
+# About; run as root through pkexec (polkit action org.niwaniwa.update, which
+# an administrator in the active session gets without a password).
+#
+# Usage:
+#   pkexec /usr/libexec/niwaniwa-update check
+#       asks the registry about the image the computer follows and prints one
+#       line: "available <version>" when a newer image is there to download,
+#       "staged <version>" when it is downloaded and waits for a restart, or
+#       "none".
+#   pkexec /usr/libexec/niwaniwa-update download
+#       downloads the newer image and stages it for the next start, as the
+#       daily bootc-fetch-apply-updates timer does; then prints as "check".
+#
+# Only "bootc upgrade" runs, which takes the image the computer already
+# follows and checks its signature; nothing here can point the computer at
+# another image, so it is safe to allow without a password.
+set -euo pipefail
+
+die() { echo "niwaniwa-update: $*" >&2; exit 2; }
+
+## The tests put a stand-in for bootc here; root always runs the real one.
+BOOTC="bootc"
+if [ "$(id -u)" != 0 ]; then
+    BOOTC="${NIWANIWA_UPDATE_BOOTC:?run through pkexec}"
+fi
+
+state() {  # prints available, staged or none, as described above
+    ## "bootc upgrade --check" leaves what it found in the status as
+    ## cachedUpdate; it is news only if it is neither running nor staged.
+    "${BOOTC}" status --format json | jq -r '
+        .status as $s
+        | ($s.booted.image.imageDigest // "") as $booted
+        | ($s.staged.image.imageDigest // "") as $staged
+        | ($s.booted.cachedUpdate.imageDigest // "") as $cached
+        | if $cached != "" and $cached != $booted and $cached != $staged then
+              "available " + ($s.booted.cachedUpdate.version // "")
+          elif $staged != "" and $staged != $booted then
+              "staged " + ($s.staged.image.version // "")
+          else "none" end'
+}
+
+case "${1:-}" in
+    check)
+        [ $# -eq 1 ] || die "check takes nothing more"
+        "${BOOTC}" upgrade --check >/dev/null
+        state
+        ;;
+    download)
+        [ $# -eq 1 ] || die "download takes nothing more"
+        "${BOOTC}" upgrade >/dev/null
+        state
+        ;;
+    *)
+        die "usage: niwaniwa-update check|download"
+        ;;
+esac

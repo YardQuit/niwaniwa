@@ -207,7 +207,7 @@ QuickShell like the bar and in the same colours. Its panels:
 | Users | Your name on the login screen and your picture (through AccountsService), and your password (`passwd` in a terminal). |
 | Security | Fingerprints per finger, security keys, and where each is used: the login screen, `sudo`, the lock screen. |
 | Firewall | firewalld on or off; the profile (Home, Work, Public, Fedora desktop, Strict, Block, Trusted, or another firewalld zone); simple rules: the services and ports let in, and rules that allow, refuse or ignore one address or network; custom rules typed as firewalld rich rules; a live log of refused (or logged) packets with a filter; and SSH: the server on or off (let in through the firewall with it), root login (with a key only) and keys only. |
-| About | The computer's name, the system and its image, the hardware, and updates: a staged update and a check for a newer image. |
+| About | The computer's name, the system and its image, the hardware, and updates: a check for a newer image, downloading it, and restarting into a downloaded one. An administrator needs no password for the check and the download (`niwaniwa-update`, through `pkexec`). |
 
 It changes things through the same commands and files you would use by hand,
 so it keeps no state of its own. The app is `control-center.qml` and the
@@ -626,6 +626,7 @@ rides the newest, so it can never be pruned away. Change
 | `build_files/sysfiles/usr/bin/niwaniwa-idle` | Locks, turns the screen off and suspends after the idle times, on AC or battery (runs hypridle). |
 | `build_files/sysfiles/usr/bin/niwaniwa-bluetooth-agent` | Answers Bluetooth pairing requests, asking in `bluetooth-prompt.qml`. |
 | `build_files/sysfiles/usr/libexec/niwaniwa-admin` | The root helper behind Settings > Security and the firewall switch (run through `pkexec`, polkit action `org.niwaniwa.admin`). |
+| `build_files/sysfiles/usr/libexec/niwaniwa-update` | The root helper behind Settings > About's update check and download (`bootc upgrade`; polkit action `org.niwaniwa.update`, without a password for an administrator at the computer). |
 | `build_files/sysfiles/usr/libexec/niwaniwa-auth-quick` | Tells the login screen's PAM whether to ask for a fingerprint or key. |
 | `build_files/sysfiles/etc/xdg/hypr/hyprlock.conf` | The lock screen. |
 | `build_files/sysfiles/usr/share/niwaniwa/settings` | The default settings. |

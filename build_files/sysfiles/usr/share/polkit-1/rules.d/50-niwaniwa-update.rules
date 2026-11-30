@@ -1,0 +1,7 @@
+// An administrator (in wheel) at the computer checks for and downloads
+// updates without a password; see org.niwaniwa.update.policy.
+polkit.addRule(function (action, subject) {
+    if (action.id == "org.niwaniwa.update" && subject.active && subject.local && subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});

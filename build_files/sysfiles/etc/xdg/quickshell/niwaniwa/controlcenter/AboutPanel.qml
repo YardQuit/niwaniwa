@@ -1,7 +1,9 @@
 // About: the computer's name, the system and its image, the hardware, and
 // updates. Updates come as new images: the image's timer downloads and
-// stages them, and they are used after a restart; rpm-ostree reports which
-// image is running and which is staged, and checks for a newer one.
+// stages them, and they are used after a restart. rpm-ostree reports which
+// image is running and which is staged; niwaniwa-update asks bootc for a
+// newer one and downloads it, as root through pkexec, which lets an
+// administrator at the computer through without a password.
 
 import QtQuick
 import QtQuick.Layouts
@@ -21,6 +23,8 @@ Panel {
     property var booted: null
     property var staged: null
     property string updateState: ""
+    // What niwaniwa-update last found: "available", "staged", "none" or "".
+    property string updateFound: ""
 
     function load() {
         gather.running = true;
@@ -74,14 +78,37 @@ Panel {
         }
     }
 
-    // rpm-ostree exits with 77 when there is nothing newer.
+    // niwaniwa-update prints "available <version>", "staged <version>" or
+    // "none" as its last line.
     Process {
-        id: check
-        command: ["rpm-ostree", "upgrade", "--check"]
-        onStarted: panel.updateState = "Checking…"
-        onExited: code => panel.updateState = code === 0 ? "A newer image is available. It is downloaded by itself, "
-                                                           + "or now with “sudo bootc upgrade”."
-            : code === 77 ? "This is the newest image." : "Could not check for updates."
+        id: update
+        property string verb: "check"
+        command: ["pkexec", "/usr/libexec/niwaniwa-update", verb]
+        onStarted: panel.updateState = verb === "check" ? "Checking…" : "Downloading… This can take a few minutes."
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const words = text.trim().split("\n").pop().split(" ");
+                const version = words.slice(1).join(" ");
+                panel.updateFound = words[0];
+                panel.updateState = words[0] === "available"
+                    ? "A newer image" + (version ? ", version " + version + "," : "") + " is ready to download."
+                    : words[0] === "staged" ? "The newer image is downloaded. It is used after a restart."
+                    : words[0] === "none" ? "This is the newest image." : "";
+            }
+        }
+        onExited: code => {
+            if (code !== 0) {
+                panel.updateFound = "";
+                panel.updateState = update.verb === "check" ? "Could not check for updates."
+                                                            : "Could not download the update.";
+            }
+            status.running = true;
+        }
+    }
+
+    function runUpdate(verb) {
+        update.verb = verb;
+        update.running = true;
     }
 
     Process {
@@ -158,10 +185,20 @@ Panel {
         Option {
             label: "Check for a newer image"
             description: panel.updateState
-            Button {
-                text: "Check"
-                enabled: !check.running
-                onClicked: check.running = true
+            RowLayout {
+                spacing: 8
+                Button {
+                    text: "Download"
+                    visible: panel.updateFound === "available"
+                    enabled: !update.running
+                    highlighted: true
+                    onClicked: panel.runUpdate("download")
+                }
+                Button {
+                    text: "Check"
+                    enabled: !update.running
+                    onClicked: panel.runUpdate("check")
+                }
             }
         }
     }

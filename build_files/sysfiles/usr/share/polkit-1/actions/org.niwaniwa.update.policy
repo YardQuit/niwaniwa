@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Lets Settings > About check for a newer image and download it, by
+     running niwaniwa-update as root. An administrator's password is asked
+     here; 50-niwaniwa-update.rules lets an administrator in the active
+     session through without one, as the daily update timer would have
+     downloaded the same image anyway. -->
+<policyconfig>
+  <vendor>Niwaniwa</vendor>
+  <action id="org.niwaniwa.update">
+    <description>Check for and download system updates</description>
+    <message>Settings needs an administrator's password to check for updates.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/niwaniwa-update</annotate>
+  </action>
+</policyconfig>
