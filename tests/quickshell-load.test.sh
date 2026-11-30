@@ -85,6 +85,7 @@ echo "bar"
 # other: each mount's ":Z" gives its folder a label of its own.
 mkdir -m 0755 "${WORK}/bar"
 cp "${CONFIG}"/*.qml "${WORK}/bar/"
+cp -r "${CONFIG}/controlcenter" "${CONFIG}/tui" "${WORK}/bar/"
 sed -i 's/^PanelWindow {/FloatingWindow {/; s/^    anchors { top: true; left: true; right: true }/    implicitWidth: 1200/' \
     "${WORK}/bar/Bar.qml"
 # The bar's popups are layer-shell windows too.

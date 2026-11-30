@@ -32,6 +32,9 @@ Item {
                 text: option.label
                 // Names of networks and devices come from outside.
                 textFormat: Text.PlainText
+                // Two lines at most, for a narrow popup under the bar.
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
                 elide: Text.ElideRight
             }
             Label {

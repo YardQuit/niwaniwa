@@ -145,13 +145,14 @@ desktops are skipped. The default boot target is `graphical.target`.
 starts, with a bar on every screen. The bar, the launcher, the login screen
 and Settings look like a terminal program: one monospace font, square
 corners, thin frames, and text set apart by weight, colour and a few sizes
-rather than by boxes and shadows. Readings on the bar are a short muted name
-and a value (`vol 45%`); what is chosen is shown reversed.
+rather than by boxes and shadows. Network, volume and battery are icons on
+the bar, as in Omarchy, and a click on one opens its Settings panel in a
+popup under it; what is chosen is shown reversed.
 
 | File | Purpose |
 | --- | --- |
 | `shell.qml` | Puts a bar on every screen. |
-| `Bar.qml` | The top bar: by default workspaces and the active workspace's layout on the left, the window title in the middle, installed applets, tray, network, Bluetooth, volume, battery, clock and the power menu (log out, suspend, shut down) on the right. |
+| `Bar.qml` | The top bar: by default workspaces and the active workspace's layout on the left, the window title in the middle, installed applets, tray, network, Bluetooth, volume, battery, clock and the power menu (log out, suspend, shut down) on the right. Network, volume and battery open their Settings panel under them (`BarPanelButton.qml`, `BarPopup.qml`). |
 | `BarLayout.qml` | Which items the bar shows, on which side and in what order, from the `bar_*` settings (Settings' Top bar panel), and the applets installed; see [Bar applets](#bar-applets). |
 | `Launcher.qml` | The application launcher on `Super+Space`: type to search the installed applications, Enter starts one. Those you start most often come first among equal matches; the counts are in `~/.local/state/niwaniwa/launcher-history`. |
 | `Theme.qml` | Colours, font and sizes shared by the bar, the applets, the login screen and Settings, read from the current theme. |

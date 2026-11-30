@@ -4,8 +4,10 @@
 // clock and the power menu on the right. Which items show, where and in
 // what order is set in Settings (see BarLayout.qml).
 //
-// Readings are a short muted name and a value, "vol 45%"; the focused
-// workspace is reversed, and the time is bold and a little larger.
+// Network, volume and battery are icons, like Omarchy's, each opening its
+// Settings panel under it; Bluetooth is a short muted name and a value,
+// "bt 2". The focused workspace is reversed, and the time is bold and a
+// little larger.
 
 import QtQuick
 import QtQuick.Layouts
@@ -17,6 +19,7 @@ import Quickshell.Services.Pipewire
 import Quickshell.Services.SystemTray
 import Quickshell.Services.UPower
 import Quickshell.Widgets
+import "controlcenter"
 
 PanelWindow {
     id: bar
@@ -240,25 +243,28 @@ PanelWindow {
         }
     }
 
-    // The connected network: the Wi-Fi network's name, "wired", or
-    // "offline". A click opens the Network panel of Settings.
+    // The connection as one icon, like Omarchy's: Wi-Fi by signal strength,
+    // the wired plug, or Wi-Fi crossed out (muted) when offline. A click
+    // opens the Network panel under it.
     Component {
         id: network
 
-        Reading {
+        BarPanelButton {
             readonly property var devices: Networking.devices.values.filter(d => d.connected)
             readonly property var wifi: devices.find(d => d.type === DeviceType.Wifi)
             readonly property var wifiNetwork: wifi ? wifi.networks.values.find(n => n.connected) : undefined
-            name: "net"
-            value: wifiNetwork ? wifiNetwork.name
-                : devices.some(d => d.type === DeviceType.Wired) ? "wired"
-                : "offline"
-            valueColor: devices.length > 0 ? Theme.foreground : Theme.muted
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: Quickshell.execDetached(["niwaniwa-control-center", "network"])
-            }
+            readonly property int strength: Math.round((wifiNetwork?.signalStrength ?? 0) * 100)
+            panel: "network"
+            content: Component { NetworkPanel {} }
+            barScreen: bar.screen
+            text: devices.some(d => d.type === DeviceType.Wired) ? "\u{f0200}"
+                : !wifiNetwork ? "\u{f092e}"
+                : strength >= 60 ? "\u{f0928}"
+                : strength >= 50 ? "\u{f0925}"
+                : strength >= 40 ? "\u{f0922}"
+                : strength >= 15 ? "\u{f091f}"
+                : "\u{f092f}"
+            tint: devices.length > 0 ? Theme.foreground : Theme.muted
         }
     }
 
@@ -282,39 +288,51 @@ PanelWindow {
         }
     }
 
-    // A click opens the mixer; the wheel changes the volume.
+    // The volume as one icon by its level (crossed out when muted). A click
+    // opens the Sound panel under it, the right button mutes, the wheel
+    // moves the volume 5 % a step.
     Component {
         id: volume
 
-        Reading {
+        BarPanelButton {
             readonly property var audio: Pipewire.defaultAudioSink?.audio
             readonly property bool present: audio !== undefined && audio !== null
-            name: "vol"
-            value: audio ? (audio.muted ? "muted" : Math.round(audio.volume * 100) + "%") : ""
-            valueColor: audio?.muted ? Theme.muted : Theme.foreground
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: Quickshell.execDetached(["pavucontrol"])
-                onWheel: wheel => Quickshell.execDetached(["wpctl", "set-volume", "-l", "1", "@DEFAULT_AUDIO_SINK@",
-                                                            wheel.angleDelta.y > 0 ? "5%+" : "5%-"])
-            }
+            readonly property real level: audio?.volume ?? 0
+            panel: "sound"
+            content: Component { SoundPanel {} }
+            barScreen: bar.screen
+            text: !audio || audio.muted || level === 0 ? "\u{f0581}"
+                : level < 0.34 ? "\u{f057f}"
+                : level < 0.67 ? "\u{f0580}"
+                : "\u{f057e}"
+            tint: audio?.muted ? Theme.muted : Theme.foreground
+            onRightClicked: if (audio) audio.muted = !audio.muted
+            onScrolled: step => Quickshell.execDetached(["wpctl", "set-volume", "-l", "1", "@DEFAULT_AUDIO_SINK@",
+                                                         step > 0 ? "5%+" : "5%-"])
         }
     }
 
-    // "bat" on battery, "ac" plugged in; low on battery shows in the urgent
-    // colour.
+    // The battery as one icon by its charge in tenths, with a bolt while
+    // charging, on a laptop only; low on battery it shows in the urgent
+    // colour. A click opens the Power panel under it.
     Component {
         id: battery
 
-        Reading {
+        BarPanelButton {
             readonly property var device: UPower.displayDevice
             readonly property bool present: device !== null && device.isPresent && device.isLaptopBattery
-            readonly property bool low: UPower.onBattery && device !== null && device.percentage < 0.15
-            name: UPower.onBattery ? "bat" : "ac"
-            value: device ? Math.round(device.percentage * 100) + "%" : ""
-            valueColor: low ? Theme.urgent : Theme.foreground
-            strong: low
+            readonly property real charge: device?.percentage ?? 0
+            readonly property int tenth: Math.min(9, Math.floor(charge * 10))
+            readonly property bool charging: !UPower.onBattery && charge < 0.995
+            readonly property var draining: ["\u{f007a}", "\u{f007b}", "\u{f007c}", "\u{f007d}", "\u{f007e}",
+                                             "\u{f007f}", "\u{f0080}", "\u{f0081}", "\u{f0082}", "\u{f0079}"]
+            readonly property var filling: ["\u{f089c}", "\u{f0086}", "\u{f0087}", "\u{f0088}", "\u{f089d}",
+                                            "\u{f0089}", "\u{f089e}", "\u{f008a}", "\u{f008b}", "\u{f0085}"]
+            panel: "power"
+            content: Component { PowerPanel {} }
+            barScreen: bar.screen
+            text: charge >= 0.995 ? "\u{f0085}" : charging ? filling[tenth] : draining[tenth]
+            tint: UPower.onBattery && charge < 0.15 ? Theme.urgent : Theme.foreground
         }
     }
 
