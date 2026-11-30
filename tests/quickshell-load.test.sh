@@ -87,6 +87,9 @@ mkdir -m 0755 "${WORK}/bar"
 cp "${CONFIG}"/*.qml "${WORK}/bar/"
 sed -i 's/^PanelWindow {/FloatingWindow {/; s/^    anchors { top: true; left: true; right: true }/    implicitWidth: 1200/' \
     "${WORK}/bar/Bar.qml"
+# The bar's popups are layer-shell windows too.
+sed -i 's/^PanelWindow {/FloatingWindow {/; /anchors { top: true; bottom: true/d; /exclusionMode:/d; /WlrLayershell/d' \
+    "${WORK}/bar/BarPopup.qml"
 printf 'import Quickshell\nShellRoot { Bar {} }\n' > "${WORK}/bar/shell.qml"
 check_clean "the bar loads, and only applets from their own folders" "${WORK}/bar" shell.qml
 

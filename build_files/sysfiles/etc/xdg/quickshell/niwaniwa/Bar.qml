@@ -1,8 +1,8 @@
 // The top bar, in the manner of a terminal's status line: by default the
 // workspaces and the active workspace's layout on the left, the window title
 // in the middle, and applets, tray, network, Bluetooth, volume, battery,
-// clock and the power menu on the right. Which items show, where and in what order is set in
-// Settings (see BarLayout.qml).
+// clock and the power menu on the right. Which items show, where and in
+// what order is set in Settings (see BarLayout.qml).
 //
 // Readings are a short muted name and a value, "vol 45%"; the focused
 // workspace is reversed, and the time is bold and a little larger.
@@ -342,50 +342,38 @@ PanelWindow {
     }
 
     // "⏻", opening a menu to log out, suspend or shut down. Suspending locks
-    // the screen first (hypridle's before_sleep_cmd).
+    // the screen first when Settings > Power asks for the password.
     Component {
         id: power
 
         Label {
             id: button
+            property bool open: false
+            property real rightEdge: 0
+
             text: "⏻"
             font.pixelSize: Theme.fontSizeHeading
-            color: menu.visible || area.containsMouse ? Theme.accent : Theme.muted
+            color: open || area.containsMouse ? Theme.accent : Theme.muted
 
             MouseArea {
                 id: area
                 anchors.fill: parent
                 hoverEnabled: true
-                onClicked: menu.visible = !menu.visible
+                onClicked: {
+                    button.rightEdge = button.mapToItem(null, button.width, 0).x;
+                    button.open = !button.open;
+                }
             }
 
-            PopupWindow {
-                id: menu
-                anchor.item: button
-                anchor.rect.y: button.height + 6
-                anchor.edges: Edges.Bottom | Edges.Right
-                anchor.gravity: Edges.Bottom | Edges.Left
-                implicitWidth: entries.implicitWidth + 2
-                implicitHeight: entries.implicitHeight + 2
-                color: "transparent"
+            LazyLoader {
+                active: button.open
 
-                HyprlandFocusGrab {
-                    active: menu.visible
-                    windows: [menu]
-                    onCleared: menu.visible = false
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    color: Theme.background
-                    border.width: 1
-                    border.color: Theme.accent
+                BarPopup {
+                    screen: bar.screen
+                    rightEdge: button.rightEdge
+                    onDismissed: button.open = false
 
                     Column {
-                        id: entries
-                        x: 1
-                        y: 1
-
                         Repeater {
                             model: [
                                 { label: "log out", command: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
@@ -412,7 +400,7 @@ PanelWindow {
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     onClicked: {
-                                        menu.visible = false;
+                                        button.open = false;
                                         Quickshell.execDetached(entry.modelData.command);
                                     }
                                 }
