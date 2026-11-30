@@ -12,6 +12,7 @@
 # is expected; losing a service out of the image while doing it is not, and
 # that is what the split prevents.
 
+adw-gtk3-theme
 adwaita-icon-theme
 bat
 bluez
@@ -22,7 +23,6 @@ chromium
 cliphist
 distrobox
 dnf5-plugins
-dolphin
 fastfetch
 fd-find
 firefox
@@ -41,16 +41,16 @@ linux-firmware
 mako
 mesa-dri-drivers
 mesa-vulkan-drivers
+nautilus
 NetworkManager-tui
 NetworkManager-wifi
 nm-connection-editor
 pam_yubico
 papirus-icon-theme
-pavucontrol-qt
+pavucontrol
 pipewire
 pipewire-alsa
 pipewire-pulseaudio
-plasma-integration
 playerctl
 podman-compose
 python3-dbus

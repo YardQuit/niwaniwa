@@ -11,7 +11,7 @@
 # A theme is a folder in Omarchy's theme format, looked for first in
 # ~/.config/niwaniwa/themes/ and then in /usr/share/niwaniwa/themes/:
 #
-#   colors.toml    the palette; the bar and Qt applications take
+#   colors.toml    the palette; the bar and GTK applications take
 #                  their colours from it, and its "mode" (dark or light) sets
 #                  GTK's colour scheme
 #   hyprland.lua   window border colours, loaded by niwaniwa.lua
@@ -20,9 +20,9 @@
 #   icons.theme    an icon theme name, used when that theme is installed
 #
 # The choice is the "theme" setting (see niwaniwa-settings). The bar follows
-# it by itself; Hyprland is reloaded for the borders, and GTK's settings, Qt's
-# colours (in ~/.config/kdeglobals, which Flatpak applications are allowed to
-# read) and the wallpaper are set here.
+# it by itself; Hyprland is reloaded for the borders, and GTK's settings and
+# colours (in ~/.config/gtk-4.0 and gtk-3.0, which Flatpak applications are
+# allowed to read) and the wallpaper are set here.
 set -euo pipefail
 
 USER_THEMES="${XDG_CONFIG_HOME:-$HOME/.config}/niwaniwa/themes"
@@ -47,86 +47,96 @@ dir_of() {  # $1: theme name; prints its folder, the account's first
     return 1
 }
 
-color() {  # $1: colors.toml, $2: key, $3: fallback key; prints "r,g,b" as KDE writes colours
+color() {  # $1: colors.toml, $2: key, $3: fallback key; prints "#rrggbb", or nothing if neither is set
     local hex
     hex="$(sed -nE "s/^$2[[:space:]]*=[[:space:]]*\"#([0-9a-fA-F]{6})\".*/\1/p" "$1")"
     if [ -z "${hex}" ] && [ -n "${3:-}" ]; then
         hex="$(sed -nE "s/^$3[[:space:]]*=[[:space:]]*\"#([0-9a-fA-F]{6})\".*/\1/p" "$1")"
     fi
-    [ -n "${hex}" ] || return 0
-    printf '%d,%d,%d' "0x${hex:0:2}" "0x${hex:2:2}" "0x${hex:4:2}"
+    [ -n "${hex}" ] && printf '#%s' "${hex}"
+    return 0
 }
 
-kde_colors() {  # $1: theme folder, $2: icon theme; writes Qt's colours into kdeglobals
-    ## Qt applications take their colours from KDE's platform theme
-    ## (plasma-integration, QT_QPA_PLATFORMTHEME=kde), which reads the colour
-    ## groups in kdeglobals. Those groups and the icon theme are rewritten from
-    ## colors.toml; every other line in the file is kept.
-    local toml="$1/colors.toml" file="${XDG_CONFIG_HOME:-$HOME/.config}/kdeglobals"
-    local bg alt raised fg muted sel selfg accent common group
+gtk_import() {  # $1: GTK config folder; makes its gtk.css load niwaniwa.css, keeping the rest of the file
+    local file="$1/gtk.css" line='@import url("niwaniwa.css");'
+    grep -qsxF "${line}" "${file}" && return 0
+    ## An @import must come before any other rule, so it goes first.
+    { echo "${line}"; [ -f "${file}" ] && cat "${file}"; } > "${file}.new"
+    mv "${file}.new" "${file}"
+}
+
+gtk_colors() {  # $1: theme folder; writes the theme's colours for GTK 4 (libadwaita) and GTK 3 (adw-gtk3)
+    ## libadwaita takes its colours from CSS variables, and adw-gtk3 from the
+    ## same names as @define-color, so both are written from colors.toml into
+    ## niwaniwa.css beside each gtk.css, which imports it. A colour the theme
+    ## lacks is left out, and GTK's own takes its place.
+    local toml="$1/colors.toml" config="${XDG_CONFIG_HOME:-$HOME/.config}"
+    local bg alt raised fg onaccent accent name value pairs version
     bg="$(color "${toml}" background)"
     alt="$(color "${toml}" dark_background background)"
     raised="$(color "${toml}" lighter_background background)"
     fg="$(color "${toml}" foreground)"
-    muted="$(color "${toml}" muted dark_foreground)"
-    sel="$(color "${toml}" selection accent)"
-    selfg="$(color "${toml}" selection_foreground bright_foreground)"
     accent="$(color "${toml}" accent)"
+    onaccent="$(color "${toml}" selection_foreground bright_foreground)"
     [ -n "${bg}" ] && [ -n "${fg}" ] || return 0
 
-    common="ForegroundInactive=${muted}
-ForegroundActive=${accent}
-ForegroundLink=$(color "${toml}" blue accent)
-ForegroundVisited=$(color "${toml}" magenta accent)
-ForegroundNegative=$(color "${toml}" red)
-ForegroundNeutral=$(color "${toml}" yellow)
-ForegroundPositive=$(color "${toml}" green)
-DecorationFocus=${accent}
-DecorationHover=${accent}"
+    pairs="window_bg_color ${bg}
+window_fg_color ${fg}
+headerbar_bg_color ${bg}
+headerbar_fg_color ${fg}
+headerbar_backdrop_color ${bg}
+dialog_bg_color ${bg}
+dialog_fg_color ${fg}
+view_bg_color ${alt}
+view_fg_color ${fg}
+sidebar_bg_color ${alt}
+sidebar_fg_color ${fg}
+secondary_sidebar_bg_color ${alt}
+secondary_sidebar_fg_color ${fg}
+card_bg_color ${raised}
+card_fg_color ${fg}
+popover_bg_color ${raised}
+popover_fg_color ${fg}
+accent_bg_color ${accent}
+accent_color ${accent}
+accent_fg_color ${onaccent:-${fg}}
+destructive_bg_color $(color "${toml}" red)
+error_color $(color "${toml}" red)
+warning_color $(color "${toml}" yellow)
+success_color $(color "${toml}" green)"
 
-    mkdir -p "$(dirname "${file}")"
-    {
-        ## The kept lines: everything outside the [Colors:...] and [Icons] groups.
-        [ -f "${file}" ] && awk '/^\[/ { skip = ($0 ~ /^\[Colors:/ || $0 == "[Icons]") } !skip' "${file}"
-        for group in Window Header Complementary; do
-            printf '[Colors:%s]\nBackgroundNormal=%s\nBackgroundAlternate=%s\nForegroundNormal=%s\n%s\n\n' \
-                "${group}" "${bg}" "${alt}" "${fg}" "${common}"
-        done
-        printf '[Colors:View]\nBackgroundNormal=%s\nBackgroundAlternate=%s\nForegroundNormal=%s\n%s\n\n' \
-            "${alt}" "${bg}" "${fg}" "${common}"
-        for group in Button Tooltip; do
-            printf '[Colors:%s]\nBackgroundNormal=%s\nBackgroundAlternate=%s\nForegroundNormal=%s\n%s\n\n' \
-                "${group}" "${raised}" "${bg}" "${fg}" "${common}"
-        done
-        printf '[Colors:Selection]\nBackgroundNormal=%s\nBackgroundAlternate=%s\nForegroundNormal=%s\n%s\n' \
-            "${sel}" "${sel}" "${selfg:-${fg}}" "${common}"
-        if [ -n "$2" ]; then
-            printf '\n[Icons]\nTheme=%s\n' "$2"
-        fi
-    } > "${file}.new"
-    mv "${file}.new" "${file}"
-
-    ## Running Qt applications reload their palette (change type 0) and
-    ## their icons (type 4) on this signal.
-    local change
-    for change in 0 4; do
-        dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange \
-            "int32:${change}" int32:0 >/dev/null 2>&1 || true
+    for version in 4 3; do
+        mkdir -p "${config}/gtk-${version}.0"
+        {
+            echo "/* Written by niwaniwa-theme from $1/colors.toml; replaced on every theme change. */"
+            [ "${version}" = 4 ] && echo ":root {"
+            while read -r name value; do
+                [ -n "${value}" ] || continue
+                if [ "${version}" = 4 ]; then
+                    printf '  --%s: %s;\n' "${name//_/-}" "${value}"
+                else
+                    printf '@define-color %s %s;\n' "${name}" "${value}"
+                fi
+            done <<< "${pairs}"
+            [ "${version}" = 4 ] && echo "}"
+        } > "${config}/gtk-${version}.0/niwaniwa.css.new"
+        mv "${config}/gtk-${version}.0/niwaniwa.css.new" "${config}/gtk-${version}.0/niwaniwa.css"
+        gtk_import "${config}/gtk-${version}.0"
     done
 }
 
-flatpak_qt() {  # lets Flatpak's Qt applications take the colours too, once per account
-    ## A Flatpak application sees only the files it is given. Reading
-    ## kdeglobals and using KDE's platform theme, as on the host, gives Qt
-    ## applications the theme's colours there as well.
+flatpak_gtk() {  # lets Flatpak's GTK applications take the colours too, once per account
+    ## A Flatpak application sees only the files it is given. Reading the GTK
+    ## config folders, as on the host, gives GTK applications the theme's
+    ## colours there as well.
     command -v flatpak >/dev/null || return 0
     local overrides="${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/overrides/global"
-    grep -qs 'xdg-config/kdeglobals' "${overrides}" && return 0
-    flatpak override --user --filesystem=xdg-config/kdeglobals:ro --env=QT_QPA_PLATFORMTHEME=kde \
+    grep -qs 'xdg-config/gtk-4.0' "${overrides}" && return 0
+    flatpak override --user --filesystem=xdg-config/gtk-4.0:ro --filesystem=xdg-config/gtk-3.0:ro \
         >/dev/null 2>&1 || true
 }
 
-apply() {  # sets GTK's and Qt's colours, the icons and the wallpaper for the current theme
+apply() {  # sets GTK's colours, the icons and the wallpaper for the current theme
     local name dir mode icons wallpaper
     name="$(niwaniwa-settings get theme)"
     dir="$(dir_of "${name}")" || { echo "No theme named ${name}" >&2; exit 1; }
@@ -134,20 +144,18 @@ apply() {  # sets GTK's and Qt's colours, the icons and the wallpaper for the cu
     mode="$(sed -nE 's/^mode[[:space:]]*=[[:space:]]*"([a-z]+)".*/\1/p' "${dir}/colors.toml")"
     if [ "${mode}" = "light" ]; then
         gsettings set org.gnome.desktop.interface color-scheme prefer-light || true
-        gsettings set org.gnome.desktop.interface gtk-theme Adwaita || true
+        gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3 || true
     else
         gsettings set org.gnome.desktop.interface color-scheme prefer-dark || true
-        gsettings set org.gnome.desktop.interface gtk-theme Adwaita-dark || true
+        gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark || true
     fi
 
     icons="$(head -n 1 "${dir}/icons.theme" 2>/dev/null || true)"
     if [ -n "${icons}" ] && [ -d "/usr/share/icons/${icons}" ]; then
         gsettings set org.gnome.desktop.interface icon-theme "${icons}" || true
-    else
-        icons=""
     fi
-    kde_colors "${dir}" "${icons}"
-    flatpak_qt
+    gtk_colors "${dir}"
+    flatpak_gtk
 
     ## swaybg draws the wallpaper: the "wallpaper" setting when it names a file
     ## that exists, else the theme's first. The old one is stopped by its exact

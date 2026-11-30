@@ -171,7 +171,7 @@ PanelWindow {
 
             MouseArea {
                 anchors.fill: parent
-                onClicked: Quickshell.execDetached(["pavucontrol-qt"])
+                onClicked: Quickshell.execDetached(["pavucontrol"])
                 onWheel: wheel => Quickshell.execDetached(["wpctl", "set-volume", "-l", "1", "@DEFAULT_AUDIO_SINK@",
                                                             wheel.angleDelta.y > 0 ? "5%+" : "5%-"])
             }

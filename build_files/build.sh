@@ -186,14 +186,14 @@ pkg_cleanup() {
     rm -rf /var/lib/dnf /run/dnf
 }
 
-## Packages no install in this build may bring in. The KDE applications
-## (Dolphin and the KDE platform theme) recommend, as weak dependencies, the
-## whole Plasma desktop: its shell, KWin, power management and their autostart
-## entries, none of which belong beside Hyprland. PackageKit, the update
-## daemon of package-based systems, comes the same way; on an image it can
-## install nothing, since /usr is read-only, and it would offer updates that
-## bootc delivers.
-NO_INSTALL="PackageKit,plasma-workspace*,plasma-desktop*,kwin*,powerdevil,kaccess,xwaylandvideobridge"
+## Packages no install in this build may bring in. Another desktop's shell,
+## window manager or power management, with their autostart entries, does not
+## belong beside Hyprland, and desktop applications can pull one in as a weak
+## dependency (KDE applications bring the whole Plasma desktop, some GNOME ones
+## GNOME Shell). PackageKit, the update daemon of package-based systems, comes
+## the same way; on an image it can install nothing, since /usr is read-only,
+## and it would offer updates that bootc delivers.
+NO_INSTALL="PackageKit,plasma-workspace*,plasma-desktop*,kwin*,powerdevil,kaccess,xwaylandvideobridge,gnome-shell,gnome-session*"
 dnf() {
     command dnf --setopt=excludepkgs="${NO_INSTALL}" "$@"
 }
@@ -223,9 +223,10 @@ fi
 install -d -m 0755 /usr/share/image-build
 install -m 0644 "${CTX}/rpm_packages" /usr/share/image-build/rpm_packages
 
-## The exclusions above held: none of the Plasma desktop is in the image.
-if grep -qxE 'plasma-workspace|kwin|plasma-desktop|powerdevil|PackageKit' <<< "$(rpm -qa --qf '%{NAME}\n')"; then
-    echo "The Plasma desktop or PackageKit got into the image" >&2
+## The exclusions above held: no other desktop is in the image.
+if grep -qxE 'plasma-workspace|kwin|plasma-desktop|powerdevil|gnome-shell|gnome-session|PackageKit' \
+    <<< "$(rpm -qa --qf '%{NAME}\n')"; then
+    echo "The Plasma or GNOME desktop, or PackageKit, got into the image" >&2
     exit 1
 fi
 

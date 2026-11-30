@@ -8,8 +8,8 @@
 #
 # Everything runs in a temporary directory: HOME and XDG_CONFIG_HOME point
 # there, NIWANIWA_DATA_DIR stands in for /usr/share/niwaniwa, and gsettings,
-# hyprctl, swaybg, pkill, setsid, notify-send, qs, dbus-send and flatpak are stubs that record
-# their arguments. No real setting, theme or wallpaper is touched.
+# hyprctl, swaybg, pkill, setsid, notify-send, qs and flatpak are stubs that record their
+# arguments. No real setting, theme or wallpaper is touched.
 #
 # set -e is deliberately absent: this reports rather than aborts.
 set -uo pipefail
@@ -32,7 +32,7 @@ export HOME="${WORK}/home" XDG_CONFIG_HOME="${WORK}/home/.config" NIWANIWA_DATA_
 LOG="${WORK}/calls"
 mkdir -p "${HOME}" "${WORK}/stubs" "${NIWANIWA_DATA_DIR}/themes"
 cp "${ROOT}/build_files/sysfiles/usr/share/niwaniwa/settings" "${NIWANIWA_DATA_DIR}/settings"
-for stub in gsettings hyprctl swaybg pkill setsid notify-send qs dbus-send flatpak; do
+for stub in gsettings hyprctl swaybg pkill setsid notify-send qs flatpak; do
     printf '#!/usr/bin/bash\necho "%s $*" >> "%s"\n' "${stub}" "${LOG}" > "${WORK}/stubs/${stub}"
     chmod +x "${WORK}/stubs/${stub}"
 done
@@ -83,24 +83,37 @@ grep -q "gsettings set org.gnome.desktop.interface color-scheme prefer-dark" "${
 grep -q "swaybg --image ${NIWANIWA_DATA_DIR}/themes/ao/backgrounds/1-ao-black.png" "${LOG}" \
     && ok "the first wallpaper by name is used" || fail "the first wallpaper by name is used"
 
-KDE="${XDG_CONFIG_HOME}/kdeglobals"
-grep -A1 -x '\[Colors:Window\]' "${KDE}" | grep -qx 'BackgroundNormal=0,0,0' \
-    && ok "Qt's window colour comes from the theme" || fail "Qt's window colour comes from the theme"
-grep -q 'dbus-send .*notifyChange' "${LOG}" && ok "running Qt applications are told" \
-    || fail "running Qt applications are told"
-grep -q 'dbus-send .*notifyChange int32:4' "${LOG}" && ok "running Qt applications reload their icons" \
-    || fail "running Qt applications reload their icons"
-grep -q '^flatpak override --user --filesystem=xdg-config/kdeglobals:ro --env=QT_QPA_PLATFORMTHEME=kde$' "${LOG}" \
-    && ok "Flatpak's Qt applications may read the colours" || fail "Flatpak's Qt applications may read the colours"
+grep -q "gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark" "${LOG}" \
+    && ok "GTK 3 applications get the libadwaita look" || fail "GTK 3 applications get the libadwaita look"
+GTK4="${XDG_CONFIG_HOME}/gtk-4.0" GTK3="${XDG_CONFIG_HOME}/gtk-3.0"
+grep -qx '  --window-bg-color: #000000;' "${GTK4}/niwaniwa.css" \
+    && ok "libadwaita's window colour comes from the theme" || fail "libadwaita's window colour comes from the theme"
+grep -qx '  --accent-bg-color: #123456;' "${GTK4}/niwaniwa.css" \
+    && ok "libadwaita's accent comes from the theme" || fail "libadwaita's accent comes from the theme"
+grep -q 'error-color' "${GTK4}/niwaniwa.css" && fail "a colour the theme lacks is left out" \
+    || ok "a colour the theme lacks is left out"
+grep -qx '@define-color window_bg_color #000000;' "${GTK3}/niwaniwa.css" \
+    && ok "GTK 3's window colour comes from the theme" || fail "GTK 3's window colour comes from the theme"
+check "gtk.css imports the colours" '@import url("niwaniwa.css");' "$(head -n 1 "${GTK4}/gtk.css")"
+check "GTK 3's gtk.css imports the colours" '@import url("niwaniwa.css");' "$(head -n 1 "${GTK3}/gtk.css")"
+grep -q '^flatpak override --user --filesystem=xdg-config/gtk-4.0:ro --filesystem=xdg-config/gtk-3.0:ro$' "${LOG}" \
+    && ok "Flatpak's GTK applications may read the colours" || fail "Flatpak's GTK applications may read the colours"
 mkdir -p "${HOME}/.local/share/flatpak/overrides"
-printf '[Context]\nfilesystems=xdg-config/kdeglobals:ro;\n' > "${HOME}/.local/share/flatpak/overrides/global"
+printf '[Context]\nfilesystems=xdg-config/gtk-4.0:ro;xdg-config/gtk-3.0:ro;\n' \
+    > "${HOME}/.local/share/flatpak/overrides/global"
 : > "${LOG}"
 niwaniwa-theme apply
 grep -q '^flatpak' "${LOG}" && fail "the Flatpak override is set only once" || ok "the Flatpak override is set only once"
-printf '[General]\nfixed=Hack\n' >> "${KDE}"
+printf 'window { font-size: 12pt; }\n' >> "${GTK4}/gtk.css"
 niwaniwa-theme apply
-check "kdeglobals keeps lines of its own" "fixed=Hack" "$(grep -x 'fixed=Hack' "${KDE}")"
-check "applying again does not repeat the colour groups" "1" "$(grep -cx '\[Colors:Window\]' "${KDE}")"
+check "gtk.css keeps lines of its own" "window { font-size: 12pt; }" "$(grep -x 'window.*' "${GTK4}/gtk.css")"
+check "applying again does not repeat the import" "1" "$(grep -c '@import' "${GTK4}/gtk.css")"
+rm -rf "${GTK3}"
+printf 'label { color: red; }\n' > "${WORK}/own.css"
+mkdir -p "${GTK3}" && cp "${WORK}/own.css" "${GTK3}/gtk.css"
+niwaniwa-theme apply
+check "an existing gtk.css gets the import first" '@import url("niwaniwa.css");|label { color: red; }' \
+    "$(paste -sd '|' "${GTK3}/gtk.css")"
 
 : > "${LOG}"
 niwaniwa-theme next

@@ -89,7 +89,7 @@ that you can delete:
   ignores the lid when the laptop is docked or on mains power, so you can keep
   working on an external screen. On battery, closing the lid still suspends.
 - **A desktop package set** in `build_files/rpm_packages` - kitty, fuzzel (a
-  spare launcher), Dolphin, Firefox, Chromium, mako, PipeWire, Cascadia Mono
+  spare launcher), Nautilus, pavucontrol, Firefox, Chromium, mako, PipeWire, Cascadia Mono
   NF as the monospace font, icon themes, plus command line tools such as
   `bat`, `btop`, `distrobox`, `fastfetch`, `fzf`, `ripgrep`, `tmux` and
   `zoxide` - all in one flat alphabetical list.
@@ -239,13 +239,16 @@ as one in the image takes its place. `niwaniwa-theme` lists the themes,
 `niwaniwa-theme <name>` switches, and `Super+Ctrl+Shift+Space` moves to the
 next one. Switching sets the bar's colours, the borders, the
 wallpaper (drawn by swaybg) and GTK's dark or light preference, which
-Firefox and other GTK applications follow. Qt applications such as Dolphin
-get the theme's own colours: `niwaniwa-theme` writes them into
-`~/.config/kdeglobals`, which KDE's platform theme (`plasma-integration`)
-reads, and running applications change their colours and icons at once.
-Flatpak's Qt applications follow too: the first `niwaniwa-theme apply` lets
-every Flatpak application read `kdeglobals` and use KDE's platform theme
-(`flatpak override --user`; `flatpak override --user --reset` undoes it).
+Firefox follows. The desktop applications are GNOME's (Nautilus, pavucontrol,
+the network connection editor), and they get the theme's own colours:
+`niwaniwa-theme` writes them to `niwaniwa.css` in `~/.config/gtk-4.0` for
+libadwaita and in `~/.config/gtk-3.0` for GTK 3, which draws with adw-gtk3 to
+look the same, and adds one `@import` line at the top of each `gtk.css`; the
+rest of your `gtk.css` is kept. Dark or light changes in open windows at once;
+the colours reach a window when its application next starts. Flatpak's GTK
+applications follow too: the first `niwaniwa-theme apply` lets every Flatpak
+application read the two GTK folders (`flatpak override --user`;
+`flatpak override --user --reset` undoes it).
 
 **Your own configuration.** The defaults live in the image, in
 `/usr/share/niwaniwa/hypr/niwaniwa.lua`, and are replaced by every update.
@@ -271,7 +274,7 @@ own configuration" above).
 | --- | --- |
 | `Super+Return` | Terminal (kitty) |
 | `Super+Space` | Application launcher |
-| `Super+Shift+F` | Files (Dolphin) |
+| `Super+Shift+F` | Files (Nautilus) |
 | `Super+Shift+B` or `Super+Shift+Return` | Browser (Firefox) |
 | `Super+Shift+N` | Editor (Tuatara) |
 
