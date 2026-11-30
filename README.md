@@ -244,11 +244,12 @@ the network connection editor), and they get the theme's own colours:
 `niwaniwa-theme` writes them to `niwaniwa.css` in `~/.config/gtk-4.0` for
 libadwaita and in `~/.config/gtk-3.0` for GTK 3, which draws with adw-gtk3 to
 look the same, and adds one `@import` line at the top of each `gtk.css`; the
-rest of your `gtk.css` is kept. Dark or light changes in open windows at once;
-the colours reach a window when its application next starts. Flatpak's GTK
-applications follow too: the first `niwaniwa-theme apply` lets every Flatpak
-application read the two GTK folders (`flatpak override --user`;
-`flatpak override --user --reset` undoes it).
+rest of your `gtk.css` is kept. The same file gives their windows square
+corners, matching the square frames Hyprland draws. Dark or light changes in
+open windows at once; the colours reach a window when its application next
+starts. Flatpak's GTK applications follow too: the first `niwaniwa-theme
+apply` lets every Flatpak application read the two GTK folders (`flatpak
+override --user`; `flatpak override --user --reset` undoes it).
 
 **Your own configuration.** The defaults live in the image, in
 `/usr/share/niwaniwa/hypr/niwaniwa.lua`, and are replaced by every update.

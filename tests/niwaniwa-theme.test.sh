@@ -94,6 +94,10 @@ grep -q 'error-color' "${GTK4}/niwaniwa.css" && fail "a colour the theme lacks i
     || ok "a colour the theme lacks is left out"
 grep -qx '@define-color window_bg_color #000000;' "${GTK3}/niwaniwa.css" \
     && ok "GTK 3's window colour comes from the theme" || fail "GTK 3's window colour comes from the theme"
+grep -qx '  --window-radius: 0px;' "${GTK4}/niwaniwa.css" \
+    && ok "libadwaita windows have square corners" || fail "libadwaita windows have square corners"
+grep -qx '  border-radius: 0;' "${GTK3}/niwaniwa.css" \
+    && ok "GTK 3 windows have square corners" || fail "GTK 3 windows have square corners"
 check "gtk.css imports the colours" '@import url("niwaniwa.css");' "$(head -n 1 "${GTK4}/gtk.css")"
 check "GTK 3's gtk.css imports the colours" '@import url("niwaniwa.css");' "$(head -n 1 "${GTK3}/gtk.css")"
 grep -q '^flatpak override --user --filesystem=xdg-config/gtk-4.0:ro --filesystem=xdg-config/gtk-3.0:ro$' "${LOG}" \

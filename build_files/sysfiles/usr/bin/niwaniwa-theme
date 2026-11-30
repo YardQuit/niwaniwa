@@ -65,11 +65,16 @@ gtk_import() {  # $1: GTK config folder; makes its gtk.css load niwaniwa.css, ke
     mv "${file}.new" "${file}"
 }
 
-gtk_colors() {  # $1: theme folder; writes the theme's colours for GTK 4 (libadwaita) and GTK 3 (adw-gtk3)
+gtk_style() {  # $1: theme folder; writes the theme's colours and square window corners for GTK 4 and GTK 3
     ## libadwaita takes its colours from CSS variables, and adw-gtk3 from the
     ## same names as @define-color, so both are written from colors.toml into
     ## niwaniwa.css beside each gtk.css, which imports it. A colour the theme
     ## lacks is left out, and GTK's own takes its place.
+    ##
+    ## Windows have square corners, as Hyprland draws them. libadwaita rounds
+    ## a window by --window-radius; adw-gtk3 rounds the decoration, the window
+    ## and its title bar itself. The account's gtk.css outranks the theme, so
+    ## plain selectors are enough.
     local toml="$1/colors.toml" config="${XDG_CONFIG_HOME:-$HOME/.config}"
     local bg alt raised fg onaccent accent name value pairs version
     bg="$(color "${toml}" background)"
@@ -78,9 +83,8 @@ gtk_colors() {  # $1: theme folder; writes the theme's colours for GTK 4 (libadw
     fg="$(color "${toml}" foreground)"
     accent="$(color "${toml}" accent)"
     onaccent="$(color "${toml}" selection_foreground bright_foreground)"
-    [ -n "${bg}" ] && [ -n "${fg}" ] || return 0
-
-    pairs="window_bg_color ${bg}
+    pairs=""
+    [ -n "${bg}" ] && [ -n "${fg}" ] && pairs="window_bg_color ${bg}
 window_fg_color ${fg}
 headerbar_bg_color ${bg}
 headerbar_fg_color ${fg}
@@ -109,7 +113,7 @@ success_color $(color "${toml}" green)"
         mkdir -p "${config}/gtk-${version}.0"
         {
             echo "/* Written by niwaniwa-theme from $1/colors.toml; replaced on every theme change. */"
-            [ "${version}" = 4 ] && echo ":root {"
+            [ "${version}" = 4 ] && printf ':root {\n  --window-radius: 0px;\n'
             while read -r name value; do
                 [ -n "${value}" ] || continue
                 if [ "${version}" = 4 ]; then
@@ -118,7 +122,14 @@ success_color $(color "${toml}" green)"
                     printf '@define-color %s %s;\n' "${name}" "${value}"
                 fi
             done <<< "${pairs}"
-            [ "${version}" = 4 ] && echo "}"
+            if [ "${version}" = 4 ]; then
+                echo "}"
+            else
+                echo "decoration, window.csd, window.csd > decoration, window.csd > decoration-overlay,"
+                echo "window.rounded, window.rounded decoration, window.csd > .titlebar, messagedialog.csd decoration {"
+                echo "  border-radius: 0;"
+                echo "}"
+            fi
         } > "${config}/gtk-${version}.0/niwaniwa.css.new"
         mv "${config}/gtk-${version}.0/niwaniwa.css.new" "${config}/gtk-${version}.0/niwaniwa.css"
         gtk_import "${config}/gtk-${version}.0"
@@ -154,7 +165,7 @@ apply() {  # sets GTK's colours, the icons and the wallpaper for the current the
     if [ -n "${icons}" ] && [ -d "/usr/share/icons/${icons}" ]; then
         gsettings set org.gnome.desktop.interface icon-theme "${icons}" || true
     fi
-    gtk_colors "${dir}"
+    gtk_style "${dir}"
     flatpak_gtk
 
     ## swaybg draws the wallpaper: the "wallpaper" setting when it names a file
