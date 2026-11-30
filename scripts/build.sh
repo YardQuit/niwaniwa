@@ -31,7 +31,7 @@ if [ -n "${PACKAGES_IMAGE:-}" ]; then
     ARGS+=(--build-arg "PACKAGES_IMAGE=${PACKAGES_IMAGE}")
 fi
 if [ -n "${GITHUB_API_TOKEN:-}" ]; then
-    ARGS+=(--secret id=github_token,env=GITHUB_API_TOKEN)
+    ARGS+=(--secret "id=github_token,env=GITHUB_API_TOKEN")
 fi
 
 echo "Building localhost/${IMAGE_NAME}:${TAG} ..."

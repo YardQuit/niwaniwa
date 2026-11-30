@@ -71,7 +71,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
 
 while IFS= read -r line; do
-    read -r name version image url sha256 flags <<< "${line}"
+    read -r name version image url _ flags <<< "${line}"
     if [[ "${line}" =~ ^[[:space:]]*(#|$) ]]; then
         printf '%s\n' "${line}"
         continue

@@ -91,7 +91,7 @@ LUA
     mv "${OWN}" "${WORK}/own-keybindings"
     binds="$(luajit "${WORK}/run.lua" "${DATA}/hypr/niwaniwa.lua" 2>&1)"
     missing=""
-    while IFS='|' read -r name keys description; do
+    while IFS='|' read -r name _ description; do
         description="$(sed 's/^ *//; s/ *$//' <<< "${description}")"
         grep -qF "|${description}|" <<< "${binds}" || missing+=" ${name}"
     done < <(grep -E '^[a-z0-9_]+ \|' "${DATA}/keybindings")
