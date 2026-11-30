@@ -85,6 +85,16 @@ Panel {
             label: "Off while typing"
             SettingSwitch { key: "touchpad_disable_while_typing"; defaultValue: true }
         }
+        Option {
+            label: "Tap to drag"
+            description: "Tap, then move with the finger down: the pointer drags."
+            SettingSwitch { key: "touchpad_tap_and_drag"; defaultValue: true }
+        }
+        Option {
+            label: "Drag lock"
+            description: "A drag goes on after the finger lifts, so it can be placed again; a tap ends it."
+            SettingSwitch { key: "touchpad_drag_lock" }
+        }
     }
 
     Item { Layout.preferredHeight: 12 }

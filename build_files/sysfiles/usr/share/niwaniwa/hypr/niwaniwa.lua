@@ -115,6 +115,10 @@ hl.config({
             natural_scroll = flag("touchpad_natural_scroll", true),
             tap_to_click = flag("touchpad_tap_to_click", true),
             disable_while_typing = flag("touchpad_disable_while_typing", true),
+            -- Tap, then move: the pointer drags. With drag lock the drag
+            -- outlasts a lifted finger, so it can be placed again and go on.
+            tap_and_drag = flag("touchpad_tap_and_drag", true),
+            drag_lock = flag("touchpad_drag_lock", false) and 2 or 0,
         },
     },
 })

@@ -60,6 +60,10 @@ left_handed=false
 touchpad_natural_scroll=true
 touchpad_tap_to_click=true
 touchpad_disable_while_typing=true
+# Tap, then move to drag; drag lock lets the drag go on after the finger
+# lifts, until a tap ends it.
+touchpad_tap_and_drag=true
+touchpad_drag_lock=false
 
 # The top bar: the items on each side, in order, and the items turned off,
 # all comma-separated. The items are workspaces, layout, title, tray,
