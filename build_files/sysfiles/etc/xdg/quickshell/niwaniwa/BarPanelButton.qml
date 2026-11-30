@@ -26,8 +26,8 @@ Text {
     property bool open: false
     property real rightEdge: 0
 
-    font.family: Theme.font
-    font.pixelSize: Theme.fontSizeHeading
+    font.family: Theme.barFont
+    font.pixelSize: Theme.barFontSize + 2
     verticalAlignment: Text.AlignVCenter
     color: open || area.containsMouse ? Theme.accent : tint
 

@@ -33,8 +33,8 @@ PanelWindow {
     component Label: Text {
         textFormat: Text.PlainText
         color: Theme.foreground
-        font.family: Theme.font
-        font.pixelSize: Theme.fontSize
+        font.family: Theme.barFont
+        font.pixelSize: Theme.barFontSize
         verticalAlignment: Text.AlignVCenter
     }
 
@@ -324,7 +324,7 @@ PanelWindow {
                 id: hours
                 text: Qt.formatDateTime(time.date, "HH:mm")
                 font.bold: true
-                font.pixelSize: Theme.fontSizeHeading
+                font.pixelSize: Theme.barFontSize + 2
             }
         }
     }
@@ -340,7 +340,7 @@ PanelWindow {
             property real rightEdge: 0
 
             text: "⏻"
-            font.pixelSize: Theme.fontSizeHeading
+            font.pixelSize: Theme.barFontSize + 2
             color: open || area.containsMouse ? Theme.accent : Theme.muted
 
             MouseArea {

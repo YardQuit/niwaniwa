@@ -35,12 +35,23 @@ Singleton {
     // Frames and rules: the muted colour, fainter.
     readonly property color line: Qt.rgba(muted.r, muted.g, muted.b, 0.6)
 
-    readonly property string font: "Cascadia Mono NF"
-    readonly property int fontSize: 13
+    // The font and its size in pixels: the "font" and "font_size" settings,
+    // else Cascadia Mono NF at 13. The top bar has its own, "bar_font" and
+    // "bar_font_size", which default to these; the bar grows with its size.
+    readonly property string font: Settings.values.font || "Cascadia Mono NF"
+    readonly property int fontSize: size(Settings.values.font_size, 13)
     readonly property int fontSizeSmall: fontSize - 2
     readonly property int fontSizeHeading: fontSize + 2
     readonly property int fontSizeTitle: fontSize + 7
-    readonly property int barHeight: 30
+    readonly property string barFont: Settings.values.bar_font || font
+    readonly property int barFontSize: size(Settings.values.bar_font_size, fontSize)
+    readonly property int barHeight: Math.max(24, Math.round(barFontSize * 2.3))
+
+    // A size setting as a number from 8 to 32, or the fallback.
+    function size(value, fallback) {
+        const n = parseInt(value);
+        return n >= 8 && n <= 32 ? n : fallback;
+    }
 
     // Reads the key = "value" lines of a colors.toml; other lines are ignored.
     function parse(text) {

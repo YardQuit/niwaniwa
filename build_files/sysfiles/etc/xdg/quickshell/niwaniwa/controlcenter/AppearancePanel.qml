@@ -1,6 +1,7 @@
-// Appearance: the theme, and the wallpaper among the theme's backgrounds and
-// the pictures in ~/Pictures/Wallpapers. Changes go through niwaniwa-theme
-// and the "wallpaper" setting, as they would from a terminal.
+// Appearance: the theme, the wallpaper among the theme's backgrounds and
+// the pictures in ~/Pictures/Wallpapers, and the fonts of the system and of
+// the top bar. Changes go through niwaniwa-theme and the settings, as they
+// would from a terminal.
 
 import QtQuick
 import QtQuick.Layouts
@@ -55,7 +56,7 @@ Panel {
 
     Group {
         title: "Theme"
-        description: "Colours for the bar, windows, GTK and Qt applications, and the wallpaper."
+        description: "Colours for the bar, windows and GTK applications, and the wallpaper."
 
         Flow {
             Layout.fillWidth: true
@@ -124,4 +125,59 @@ Panel {
             }
         }
     }
+
+    // A font family from those installed, the first entry meaning the
+    // setting is empty, and a size in pixels; both saved as settings.
+    component FontChoice: RowLayout {
+        id: choice
+        required property string familyKey
+        required property string sizeKey
+        required property string unset
+        required property int defaultSize
+        readonly property var families: Qt.fontFamilies()
+
+        spacing: 8
+
+        ComboBox {
+            implicitWidth: 240
+            model: [choice.unset].concat(choice.families)
+            currentIndex: choice.families.indexOf(Settings.values[choice.familyKey] ?? "") + 1
+            onActivated: i => Settings.save({ [choice.familyKey]: i === 0 ? "" : choice.families[i - 1] })
+        }
+        SpinBox {
+            from: 8
+            to: 32
+            value: Theme.size(Settings.values[choice.sizeKey], choice.defaultSize)
+            textFromValue: v => v + " px"
+            valueFromText: t => parseInt(t) || choice.defaultSize
+            onValueModified: Settings.save({ [choice.sizeKey]: value })
+        }
+    }
+
+    Group {
+        title: "Fonts"
+        description: "A monospace font keeps the terminal look; the icons need a Nerd Font installed."
+
+        Option {
+            label: "System"
+            description: "The shell, Settings and the launcher; GTK applications too, once a font is chosen."
+            FontChoice {
+                familyKey: "font"
+                sizeKey: "font_size"
+                unset: "Cascadia Mono NF"
+                defaultSize: 13
+            }
+        }
+        Option {
+            label: "Top bar"
+            FontChoice {
+                familyKey: "bar_font"
+                sizeKey: "bar_font_size"
+                unset: "Same as the system"
+                defaultSize: Theme.fontSize
+            }
+        }
+    }
+
+    Item { Layout.preferredHeight: 12 }
 }

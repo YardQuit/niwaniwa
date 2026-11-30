@@ -27,6 +27,16 @@ suspend_battery=300
 # as the screens turn off when there is no screensaver), "screen_off" (as
 # the screens turn off), or "never". Suspending locks unless it is "never".
 lock_on=screensaver
+# Fonts: the family and size in pixels for the shell, Settings and the
+# launcher, and, once a family is set, for GTK applications (in points: 13
+# px is 10 pt). Empty means Cascadia Mono NF at 13 and GTK's own font.
+# bar_font and bar_font_size set the top bar apart; empty means the same.
+# Settings > Appearance writes these.
+font=
+font_size=
+bar_font=
+bar_font_size=
+
 # Stay awake: true keeps the screensaver, the screens' turning off and
 # suspending from coming while idle, until it is false again. The power
 # menu on the bar switches it.

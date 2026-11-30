@@ -192,7 +192,7 @@ QuickShell like the bar and in the same colours. Its panels:
 
 | Panel | What it changes |
 | --- | --- |
-| Appearance | The theme, and the wallpaper among the theme's backgrounds and your pictures in `~/Pictures/Wallpapers`. |
+| Appearance | The theme, the wallpaper among the theme's backgrounds and your pictures in `~/Pictures/Wallpapers`, and the fonts: the system's (the shell, Settings, the launcher and, once chosen, GTK applications) and the top bar's, each a family and a size. |
 | Top bar | Which items the bar shows, on which side and in what order: workspaces, layout, window title, tray, network, Bluetooth, volume, battery, clock, power menu and each installed applet. |
 | Displays | Each screen's resolution, scale, rotation and place, and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. |
 | Sound | Output and input devices, their volume and mute, and each playing application's volume. |
@@ -364,7 +364,7 @@ The widget gets two properties when it is created, if it declares them:
 
 | Property | What it is |
 | --- | --- |
-| `theme` | Colours, font and sizes: `background`, `surface`, `foreground`, `muted`, `accent`, `urgent`, `line` (frames and rules), `font`, `fontSize`, `fontSizeSmall`, `fontSizeHeading`, `fontSizeTitle` and `barHeight`. |
+| `theme` | Colours, font and sizes: `background`, `surface`, `foreground`, `muted`, `accent`, `urgent`, `line` (frames and rules), `font`, `fontSize`, `fontSizeSmall`, `fontSizeHeading`, `fontSizeTitle`, `barFont`, `barFontSize` (the bar's own font) and `barHeight`. |
 | `barWindow` | The bar's window, to anchor the applet's popup to. |
 
 The widget sizes itself with `implicitWidth` and `implicitHeight`, staying

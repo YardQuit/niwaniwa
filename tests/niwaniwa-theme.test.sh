@@ -86,6 +86,18 @@ grep -q "gsettings set org.gnome.desktop.interface color-scheme prefer-dark" "${
 grep -q "swaybg --image ${NIWANIWA_DATA_DIR}/themes/ao/backgrounds/1-ao-black.png" "${LOG}" \
     && ok "the first wallpaper by name is used" || fail "the first wallpaper by name is used"
 
+grep -q "font-name" "${LOG}" && fail "GTK keeps its own font while none is set" \
+    || ok "GTK keeps its own font while none is set"
+: > "${LOG}"
+niwaniwa-settings set font "Noto Sans" font_size 16
+grep -qF "gsettings set org.gnome.desktop.interface font-name Noto Sans 12" "${LOG}" \
+    && ok "a font set reaches GTK, in points" || fail "a font set reaches GTK, in points"
+: > "${LOG}"
+niwaniwa-theme apply
+grep -qF "gsettings set org.gnome.desktop.interface font-name Noto Sans 12" "${LOG}" \
+    && ok "applying the theme sets the font too" || fail "applying the theme sets the font too"
+niwaniwa-settings set font "" font_size ""
+
 grep -q "gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark" "${LOG}" \
     && ok "GTK 3 applications get the libadwaita look" || fail "GTK 3 applications get the libadwaita look"
 GTK4="${XDG_CONFIG_HOME}/gtk-4.0" GTK3="${XDG_CONFIG_HOME}/gtk-3.0"

@@ -7,6 +7,7 @@
 #   niwaniwa-theme <name>       switch to a theme
 #   niwaniwa-theme next         switch to the next theme in the list
 #   niwaniwa-theme apply        apply the current theme (run at login)
+#   niwaniwa-theme fonts        give GTK applications the "font" setting
 #
 # A theme is a folder in Omarchy's theme format, looked for first in
 # ~/.config/niwaniwa/themes/ and then in /usr/share/niwaniwa/themes/:
@@ -147,7 +148,19 @@ flatpak_gtk() {  # lets Flatpak's GTK applications take the colours too, once pe
         >/dev/null 2>&1 || true
 }
 
-apply() {  # sets GTK's colours, the icons and the wallpaper for the current theme
+fonts() {  # gives GTK the "font" setting at "font_size", when one is set
+    ## The shell takes the font itself (Theme.qml). GTK keeps its own until a
+    ## font is chosen. The size is in pixels, as the shell takes it; GTK's is
+    ## in points, three quarters of a pixel at 96 dots an inch.
+    local family px
+    family="$(niwaniwa-settings get font)"
+    [ -n "${family}" ] || return 0
+    px="$(niwaniwa-settings get font_size)"
+    [[ ${px} =~ ^[0-9]+$ ]] || px=13
+    gsettings set org.gnome.desktop.interface font-name "${family} $(( (px * 3 + 2) / 4 ))" || true
+}
+
+apply() {  # sets GTK's colours, font and icons and the wallpaper for the current theme
     local name dir mode icons wallpaper
     name="$(niwaniwa-settings get theme)"
     dir="$(dir_of "${name}")" || { echo "No theme named ${name}" >&2; exit 1; }
@@ -166,6 +179,7 @@ apply() {  # sets GTK's colours, the icons and the wallpaper for the current the
         gsettings set org.gnome.desktop.interface icon-theme "${icons}" || true
     fi
     gtk_style "${dir}"
+    fonts
     flatpak_gtk
 
     ## swaybg draws the wallpaper: the "wallpaper" setting when it names a file
@@ -200,6 +214,9 @@ case "${1:-}" in
         ;;
     apply)
         apply
+        ;;
+    fonts)
+        fonts
         ;;
     next)
         current="$(niwaniwa-settings get theme)"
