@@ -1,5 +1,7 @@
-// Firewall: firewalld on or off, its zone for the network, the services and
-// ports let in through it, and rules for single addresses or networks.
+// Firewall: firewalld on or off; the profile, which is firewalld's zone for
+// the computer's networks; simple rules (the services and ports let in, and
+// rules for one address or network made from a form); and custom rules,
+// firewalld rich rules typed in full.
 // Switching it goes through niwaniwa-admin and pkexec; every other change
 // goes through firewall-cmd, both for now and permanently, and firewalld's
 // own polkit rules ask for an administrator's password.
@@ -24,6 +26,25 @@ Panel {
     property var allServices: []
     property var rules: []
     property string message: ""
+    // firewalld's LogDenied: which refused packets it logs.
+    property string logDenied: "off"
+    property bool showLog: false
+    // The custom rule being added, until firewalld answers.
+    property string pendingCustom: ""
+
+    // The zones as profiles: a plain name each, the likely ones first; any
+    // other zone firewalld has follows under its own name.
+    readonly property var profiles: [
+        { zone: "home", name: "Home" },
+        { zone: "work", name: "Work" },
+        { zone: "public", name: "Public" },
+        { zone: "FedoraWorkstation", name: "Fedora desktop" },
+        { zone: "drop", name: "Strict" },
+        { zone: "block", name: "Block" },
+        { zone: "trusted", name: "Trusted" },
+    ]
+    readonly property var profileList: profiles.filter(p => zones.includes(p.zone))
+    readonly property var otherZones: zones.filter(z => !profiles.some(p => p.zone === z))
 
     readonly property var zoneHelp: ({
         drop: "Lets nothing in and does not answer.",
@@ -74,6 +95,24 @@ Panel {
         return parts.join(" ");
     }
 
+    // Whether the "Add a rule" form could have made this rule: it is then
+    // listed with the simple rules, else with the custom ones.
+    function isSimple(rule) {
+        const action = actions.find(a => rule.endsWith(" " + a.rule));
+        const service = rule.match(/ service name="([^"]+)"/);
+        const port = rule.match(/ port port="([^"]+)" protocol="([^"]+)"/);
+        const source = rule.match(/ source address="([^"]+)"/);
+        if (!action || !source)
+            return false;
+        return rule === richRule(action.rule, service ? service[1] : "", port ? port[1] + "/" + port[2] : "", source[1]);
+    }
+
+    function setZone(zone) {
+        message = "";
+        change.command = ["firewall-cmd", "--set-default-zone", zone];
+        change.running = true;
+    }
+
     function load() {
         state.running = true;
     }
@@ -85,6 +124,7 @@ Panel {
         id: state
         command: ["sh", "-c", [
             "echo \"state: $(firewall-cmd --state 2>&1)\"",
+            "echo \"logdenied: $(firewall-cmd --get-log-denied 2>/dev/null)\"",
             "zone=$(firewall-cmd --get-default-zone) || exit 0",
             "echo \"zone: $zone\"",
             "echo \"zones: $(firewall-cmd --get-zones)\"",
@@ -108,6 +148,7 @@ Panel {
                 }
                 const words = key => (f[key] ?? "").split(/\s+/).filter(w => w !== "");
                 panel.running = f.state === "running";
+                panel.logDenied = f.logdenied ?? "off";
                 panel.zone = f.zone ?? "";
                 panel.zones = words("zones");
                 panel.services = words("services");
@@ -124,7 +165,13 @@ Panel {
         stderr: StdioCollector {
             onStreamFinished: panel.message = text.trim()
         }
-        onExited: panel.load()
+        // A custom rule's field empties only once firewalld took the rule.
+        onExited: exitCode => {
+            if (exitCode === 0 && customRule.text.trim() === panel.pendingCustom)
+                customRule.text = "";
+            panel.pendingCustom = "";
+            panel.load();
+        }
     }
 
     function apply(args) {
@@ -143,52 +190,85 @@ Panel {
     }
 
     Group {
-        description: panel.running ? "" : panel.message
+        description: panel.message
 
         Option {
             label: "Firewall"
             description: panel.running
                 ? "Other computers reach only what is let in below."
                 : "Off: other computers can reach every service this computer runs."
-            Switch {
-                checked: panel.running
-                enabled: !power.running && !state.running
-                onToggled: {
-                    panel.message = "";
-                    power.command = ["pkexec", "/usr/libexec/niwaniwa-admin", "firewall", checked ? "on" : "off"];
-                    power.running = true;
-                    checked = Qt.binding(() => panel.running);
+            RowLayout {
+                spacing: 8
+                Button {
+                    visible: panel.running
+                    text: "Log"
+                    checked: panel.showLog
+                    onClicked: panel.showLog = !panel.showLog
+                }
+                Switch {
+                    checked: panel.running
+                    enabled: !power.running && !state.running
+                    onToggled: {
+                        panel.message = "";
+                        power.command = ["pkexec", "/usr/libexec/niwaniwa-admin", "firewall", checked ? "on" : "off"];
+                        power.running = true;
+                        checked = Qt.binding(() => panel.running);
+                    }
                 }
             }
         }
     }
 
+    FirewallLog {
+        visible: panel.running && panel.showLog
+        active: visible
+        logDenied: panel.logDenied
+        onLogDeniedChosen: value => {
+            panel.message = "";
+            change.command = ["firewall-cmd", "--set-log-denied=" + value];
+            change.running = true;
+        }
+    }
+
     Group {
         visible: panel.running
-        title: "Zone"
-        description: panel.message
+        title: "Profile"
+        description: "How much other computers on your networks may reach. Rules below belong to the profile chosen."
+
+        Repeater {
+            model: panel.profileList
+
+            Option {
+                id: profile
+                required property var modelData
+                label: modelData.name
+                description: (panel.zoneHelp[modelData.zone] ?? "") + " (zone " + modelData.zone + ")"
+                RadioButton {
+                    checked: panel.zone === profile.modelData.zone
+                    enabled: !change.running
+                    onClicked: panel.setZone(profile.modelData.zone)
+                }
+            }
+        }
 
         Option {
-            label: "Zone for this computer's networks"
-            description: panel.zoneHelp[panel.zone] ?? ""
+            visible: panel.otherZones.length > 0
+            label: "Other zone"
+            description: panel.otherZones.includes(panel.zone) ? panel.zoneHelp[panel.zone] ?? "" : "Zones for servers and routers."
             ComboBox {
-                implicitWidth: 220
-                model: panel.zones
-                currentIndex: panel.zones.indexOf(panel.zone)
+                implicitWidth: 200
+                model: ["None of these"].concat(panel.otherZones)
+                currentIndex: panel.otherZones.indexOf(panel.zone) + 1
                 enabled: !change.running
-                onActivated: i => {
-                    panel.message = "";
-                    change.command = ["firewall-cmd", "--set-default-zone", panel.zones[i]];
-                    change.running = true;
-                }
+                onActivated: i => { if (i > 0) panel.setZone(panel.otherZones[i - 1]); }
             }
         }
     }
 
     Group {
         visible: panel.running
-        title: "Let in"
-        description: "Services and ports other computers may reach in the " + panel.zone + " zone."
+        title: "Simple rules: let in"
+        description: "Services and ports other computers may reach."
 
         Repeater {
             model: panel.services
@@ -265,11 +345,11 @@ Panel {
 
     Group {
         visible: panel.running
-        title: "Rules"
-        description: "For one address or network. Refuse and Ignore come before everything let in above."
+        title: "Simple rules: one address or network"
+        description: "Refuse and Ignore come before everything let in above."
 
         Repeater {
-            model: panel.rules
+            model: panel.rules.filter(r => panel.isSimple(r))
 
             Option {
                 id: rule
@@ -343,6 +423,52 @@ Panel {
                             ruleAddress.text)]);
                         rulePort.text = "";
                         ruleAddress.text = "";
+                    }
+                }
+            }
+        }
+    }
+
+    Group {
+        visible: panel.running
+        title: "Custom rules"
+        description: "firewalld rich rules, typed in full (man firewalld.richlanguage). A rule firewalld does not accept is not added, and its message shows at the top."
+
+        Repeater {
+            model: panel.rules.filter(r => !panel.isSimple(r))
+
+            Option {
+                id: custom
+                required property string modelData
+                label: panel.describe(modelData)
+                description: modelData
+                Button {
+                    text: "Remove"
+                    enabled: !change.running
+                    onClicked: panel.apply(["--zone", panel.zone, "--remove-rich-rule", custom.modelData])
+                }
+            }
+        }
+
+        Option {
+            label: "Add a custom rule"
+            description: "For example: rule family=\"ipv4\" source address=\"10.0.0.0/8\" port port=\"22\" protocol=\"tcp\" accept"
+            RowLayout {
+                spacing: 8
+                TextField {
+                    id: customRule
+                    implicitWidth: 300
+                    placeholderText: "rule ..."
+                    validator: RegularExpressionValidator { regularExpression: /rule .+/ }
+                    onAccepted: if (addCustom.enabled) addCustom.clicked()
+                }
+                Button {
+                    id: addCustom
+                    text: "Add"
+                    enabled: !change.running && customRule.acceptableInput
+                    onClicked: {
+                        panel.pendingCustom = customRule.text.trim();
+                        panel.apply(["--zone", panel.zone, "--add-rich-rule", panel.pendingCustom]);
                     }
                 }
             }
