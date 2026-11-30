@@ -52,7 +52,7 @@ qml_output() {
 # Prints only the QML errors of qml_output, with the same arguments.
 qml_errors() {
     qml_output "$@" |
-        grep -E 'ERROR|Could not open|TypeError|ReferenceError|is not a type|unavailable|Cannot assign|not loaded' |
+        grep -E 'ERROR|Could not open|TypeError|ReferenceError|is not a type|unavailable|Cannot assign|not loaded|will not function' |
         grep -vE 'Could not find an available backend|pipewire|greetd'
 }
 

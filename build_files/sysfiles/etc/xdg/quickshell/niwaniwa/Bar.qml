@@ -36,23 +36,31 @@ PanelWindow {
         verticalAlignment: Text.AlignVCenter
     }
 
-    // A reading: a short name in the muted colour, then its value.
-    component Reading: Row {
+    // A reading: a short name in the muted colour, then its value. The Row
+    // sits inside an item so that a reading can hold a MouseArea filling it.
+    component Reading: Item {
+        id: reading
         property string name
         property string value
         property color valueColor: Theme.foreground
         property bool strong: false
 
-        spacing: 6
+        implicitWidth: pair.implicitWidth
+        implicitHeight: pair.implicitHeight
 
-        Label {
-            text: parent.name
-            color: Theme.muted
-        }
-        Label {
-            text: parent.value
-            color: parent.valueColor
-            font.bold: parent.strong
+        Row {
+            id: pair
+            spacing: 6
+
+            Label {
+                text: reading.name
+                color: Theme.muted
+            }
+            Label {
+                text: reading.value
+                color: reading.valueColor
+                font.bold: reading.strong
+            }
         }
     }
 
