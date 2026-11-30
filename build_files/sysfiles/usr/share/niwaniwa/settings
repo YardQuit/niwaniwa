@@ -96,9 +96,9 @@ touchpad_drag_lock=false
 # The top bar: the items on each side, in order, and the items turned off,
 # all comma-separated. The items are workspaces, layout, title, tray,
 # network, bluetooth, volume, battery, clock, notifications, power (the menu
-# to log out, suspend or shut down), and applet:<id> for an applet in
-# /usr/share/quickshell/bar-applets/. An applet named nowhere comes first on
-# the right. Settings' Top bar panel writes these.
+# to lock, log out, suspend, restart or shut down), and applet:<id> for an
+# applet in /usr/share/quickshell/bar-applets/. An applet named nowhere comes
+# first on the right. Settings' Top bar panel writes these.
 bar_left=workspaces,layout
 bar_center=title
 bar_right=tray,network,bluetooth,volume,battery,clock,notifications,power

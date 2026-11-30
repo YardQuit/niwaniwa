@@ -347,7 +347,8 @@ PanelWindow {
     }
 
     // "⏻", opening a menu with the stay awake and do not disturb switches,
-    // then log out, suspend and shut down. A cup stands before it while the
+    // then lock, log out, suspend, restart and shut down. Locking goes
+    // through logind, so hypridle (niwaniwa-idle) starts the one hyprlock. A cup stands before it while the
     // computer stays awake. Suspending locks the screen first when Settings >
     // Power asks for the password.
     Component {
@@ -390,8 +391,10 @@ PanelWindow {
                                   toggle: () => Settings.save({ stay_awake: !button.awake }) },
                                 { label: "do not disturb", on: Notifications.doNotDisturb,
                                   toggle: () => Notifications.setDoNotDisturb(!Notifications.doNotDisturb) },
+                                { label: "lock", command: ["loginctl", "lock-session"] },
                                 { label: "log out", command: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
                                 { label: "suspend", command: ["systemctl", "suspend"] },
+                                { label: "restart", command: ["systemctl", "reboot"] },
                                 { label: "shut down", command: ["systemctl", "poweroff"] },
                             ]
 
