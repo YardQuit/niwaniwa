@@ -5,7 +5,8 @@
 -- later setting wins over an earlier one. This file is part of the image and
 -- is replaced on every update.
 --
--- Keybindings follow Omarchy's where Omarchy has one.
+-- Keybindings follow Omarchy's where Omarchy has one; they are listed in
+-- /usr/share/niwaniwa/keybindings and changed in Settings.
 
 local terminal = "kitty"
 local launcher = "qs -c niwaniwa ipc call launcher toggle"
@@ -187,85 +188,122 @@ end
 ------------------------------------------------------------------------------
 -- Keybindings
 ------------------------------------------------------------------------------
+--
+-- The keys come from /usr/share/niwaniwa/keybindings ("name | keys | what it
+-- does"), then the account's ~/.config/niwaniwa/keybindings ("name=keys"),
+-- where a name wins; Settings > Keyboard shortcuts writes that file. The
+-- actions are here, by name.
 
-local function bind(keys, action, options)
-    if type(action) == "string" then
-        action = hl.dsp.exec_cmd(action)
-    end
-    hl.bind(keys, action, options)
+local function sh(command)
+    return hl.dsp.exec_cmd(command)
 end
 
--- Applications
-bind("SUPER + RETURN", terminal)
-bind("SUPER + SPACE", launcher)
-bind("SUPER + SHIFT + F", files)
-bind("SUPER + SHIFT + B", browser)
-bind("SUPER + SHIFT + RETURN", browser)
-bind("SUPER + SHIFT + N", editor)
-
--- Windows
-bind("SUPER + W", hl.dsp.window.close())
-bind("SUPER + Q", hl.dsp.window.close())
-bind("SUPER + J", hl.dsp.layout("togglesplit"))
-bind("SUPER + P", hl.dsp.window.pseudo())
-bind("SUPER + T", hl.dsp.window.float({ action = "toggle" }))
-bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
-bind("SUPER + ALT + F", hl.dsp.window.fullscreen({ mode = "maximized" }))
-bind("SUPER + L", "niwaniwa-workspace-layout")
-bind("SUPER + ALT + L", "niwaniwa-workspace-layout")
-
-for _, d in ipairs({ { "LEFT", "l" }, { "RIGHT", "r" }, { "UP", "u" }, { "DOWN", "d" } }) do
-    bind("SUPER + " .. d[1], hl.dsp.focus({ direction = d[2] }))
-    bind("SUPER + SHIFT + " .. d[1], hl.dsp.window.swap({ direction = d[2] }))
-end
-
-bind("SUPER + minus", hl.dsp.window.resize({ x = -100, y = 0, relative = true }))
-bind("SUPER + equal", hl.dsp.window.resize({ x = 100, y = 0, relative = true }))
-bind("SUPER + SHIFT + minus", hl.dsp.window.resize({ x = 0, y = -100, relative = true }))
-bind("SUPER + SHIFT + equal", hl.dsp.window.resize({ x = 0, y = 100, relative = true }))
-
-bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })
-bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
-
-bind("ALT + TAB", hl.dsp.window.cycle_next())
-bind("ALT + SHIFT + TAB", hl.dsp.window.cycle_next({ next = false }))
-
--- Workspaces
-for i = 1, 10 do
-    local key = i % 10
-    bind("SUPER + " .. key, hl.dsp.focus({ workspace = i }))
-    bind("SUPER + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
-end
-bind("SUPER + TAB", hl.dsp.focus({ workspace = "m+1" }))
-bind("SUPER + SHIFT + TAB", hl.dsp.focus({ workspace = "m-1" }))
-bind("SUPER + CTRL + TAB", hl.dsp.focus({ workspace = "previous_per_monitor" }))
-bind("SUPER + S", hl.dsp.workspace.toggle_special("scratchpad"))
-bind("SUPER + ALT + S", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }))
-bind("SUPER + mouse_down", hl.dsp.focus({ workspace = "m+1" }))
-bind("SUPER + mouse_up", hl.dsp.focus({ workspace = "m-1" }))
-
--- Session
-bind("SUPER + ESCAPE", "hyprlock")
-bind("SUPER + SHIFT + ESCAPE", "hyprctl dispatch 'hl.dsp.exit()'")
-bind("SUPER + CTRL + SHIFT + SPACE", "niwaniwa-theme next")
-
--- Screenshots: a region to the clipboard, or the whole screen to a file
-bind("PRINT", "sh -c 'grim -g \"$(slurp)\" - | wl-copy'")
-bind("SHIFT + PRINT", "sh -c 'mkdir -p ~/Pictures && grim ~/Pictures/screenshot-$(date +%Y%m%d-%H%M%S).png'")
-
--- Media and hardware keys
 local locked = { locked = true }
 local repeating = { locked = true, repeating = true }
-bind("XF86AudioRaiseVolume", "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+", repeating)
-bind("XF86AudioLowerVolume", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-", repeating)
-bind("XF86AudioMute", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle", locked)
-bind("XF86AudioMicMute", "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle", locked)
-bind("XF86MonBrightnessUp", "brightnessctl -e4 -n2 set 5%+", repeating)
-bind("XF86MonBrightnessDown", "brightnessctl -e4 -n2 set 5%-", repeating)
-bind("XF86AudioNext", "playerctl next", locked)
-bind("XF86AudioPause", "playerctl play-pause", locked)
-bind("XF86AudioPlay", "playerctl play-pause", locked)
-bind("XF86AudioPrev", "playerctl previous", locked)
+
+local actions = {
+    terminal = sh(terminal),
+    launcher = sh(launcher),
+    files = sh(files),
+    browser = sh(browser),
+    editor = sh(editor),
+
+    close = hl.dsp.window.close(),
+    split = hl.dsp.layout("togglesplit"),
+    pseudo = hl.dsp.window.pseudo(),
+    float = hl.dsp.window.float({ action = "toggle" }),
+    fullscreen = hl.dsp.window.fullscreen({ mode = "fullscreen" }),
+    maximize = hl.dsp.window.fullscreen({ mode = "maximized" }),
+    layout = sh("niwaniwa-workspace-layout"),
+    narrower = hl.dsp.window.resize({ x = -100, y = 0, relative = true }),
+    wider = hl.dsp.window.resize({ x = 100, y = 0, relative = true }),
+    shorter = hl.dsp.window.resize({ x = 0, y = -100, relative = true }),
+    taller = hl.dsp.window.resize({ x = 0, y = 100, relative = true }),
+    cycle_next = hl.dsp.window.cycle_next(),
+    cycle_previous = hl.dsp.window.cycle_next({ next = false }),
+
+    next_workspace = hl.dsp.focus({ workspace = "m+1" }),
+    previous_workspace = hl.dsp.focus({ workspace = "m-1" }),
+    last_workspace = hl.dsp.focus({ workspace = "previous_per_monitor" }),
+    scratchpad = hl.dsp.workspace.toggle_special("scratchpad"),
+    move_to_scratchpad = hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }),
+
+    lock = sh("hyprlock"),
+    log_out = sh("hyprctl dispatch 'hl.dsp.exit()'"),
+    next_theme = sh("niwaniwa-theme next"),
+    screenshot_region = sh("sh -c 'grim -g \"$(slurp)\" - | wl-copy'"),
+    screenshot_screen = sh("sh -c 'mkdir -p ~/Pictures && grim ~/Pictures/screenshot-$(date +%Y%m%d-%H%M%S).png'"),
+
+    volume_up = { sh("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), repeating },
+    volume_down = { sh("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), repeating },
+    mute = { sh("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), locked },
+    mic_mute = { sh("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), locked },
+    brightness_up = { sh("brightnessctl -e4 -n2 set 5%+"), repeating },
+    brightness_down = { sh("brightnessctl -e4 -n2 set 5%-"), repeating },
+    media_next = { sh("playerctl next"), locked },
+    media_play_pause = { sh("playerctl play-pause"), locked },
+    media_previous = { sh("playerctl previous"), locked },
+}
+for _, d in ipairs({ { "left", "l" }, { "right", "r" }, { "up", "u" }, { "down", "d" } }) do
+    actions["focus_" .. d[1]] = hl.dsp.focus({ direction = d[2] })
+    actions["swap_" .. d[1]] = hl.dsp.window.swap({ direction = d[2] })
+end
+for i = 1, 10 do
+    actions["workspace_" .. i] = hl.dsp.focus({ workspace = i })
+    actions["move_to_workspace_" .. i] = hl.dsp.window.move({ workspace = i })
+end
+
+local function trim(text)
+    return (text:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local own_keys = {}
+local own_file = io.open(config_home .. "/niwaniwa/keybindings", "r")
+if own_file then
+    for line in own_file:lines() do
+        local name, keys = line:match("^%s*([%w_]+)%s*=(.*)$")
+        if name then
+            own_keys[name] = trim(keys)
+        end
+    end
+    own_file:close()
+end
+
+local bindings = io.open(data_dir .. "/keybindings", "r")
+if bindings then
+    for line in bindings:lines() do
+        local name, keys, description = line:match("^%s*([%w_]+)%s*|([^|]*)|(.*)$")
+        local action = name and actions[name]
+        if action then
+            local options = {}
+            if type(action) == "table" and action[2] then
+                for k, v in pairs(action[2]) do options[k] = v end
+                action = action[1]
+            end
+            options.description = trim(description)
+            for key in (own_keys[name] or keys):gmatch("[^,]+") do
+                if trim(key) ~= "" then
+                    hl.bind(trim(key), action, options)
+                end
+            end
+        end
+    end
+    bindings:close()
+end
+
+-- The mouse: Super and the left button moves a window, the right button
+-- resizes it, and the wheel goes through the workspaces.
+hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true })
+hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
+hl.bind("SUPER + mouse_down", hl.dsp.focus({ workspace = "m+1" }))
+hl.bind("SUPER + mouse_up", hl.dsp.focus({ workspace = "m-1" }))
+
+-- While Settings records a new shortcut it switches to this submap, which
+-- has no bindings of its own, so the keys reach Settings instead of doing
+-- what they are bound to. Escape leaves it, should Settings not.
+hl.define_submap("niwaniwa-record", function()
+    hl.bind("ESCAPE", hl.dsp.submap("reset"))
+end)
 
 ------------------------------------------------------------------------------
 -- Started with the session

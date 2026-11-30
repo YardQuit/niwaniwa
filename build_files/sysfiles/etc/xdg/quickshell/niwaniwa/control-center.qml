@@ -30,6 +30,7 @@ ShellRoot {
         { id: "network", name: "Network", icon: "\u{f05a9}", source: "controlcenter/NetworkPanel.qml" },
         { id: "bluetooth", name: "Bluetooth", icon: "\u{f00af}", source: "controlcenter/BluetoothPanel.qml" },
         { id: "keyboard", name: "Keyboard", icon: "\u{f030c}", source: "controlcenter/KeyboardPanel.qml" },
+        { id: "keybindings", name: "Keyboard shortcuts", icon: "\u{f0313}", source: "controlcenter/KeybindingsPanel.qml" },
         { id: "mouse", name: "Mouse & touchpad", icon: "\u{f037d}", source: "controlcenter/MousePanel.qml" },
         { id: "users", name: "Users", icon: "\u{f000e}", source: "controlcenter/UsersPanel.qml" },
         { id: "security", name: "Security", icon: "\u{f0237}", source: "controlcenter/SecurityPanel.qml" },

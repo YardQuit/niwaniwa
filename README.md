@@ -202,6 +202,7 @@ QuickShell like the bar and in the same colours. Its panels:
 | Network | Wi-Fi on or off, its networks (connect, password, forget) and the wired connections. VPN, enterprise Wi-Fi and fixed addresses open `nm-connection-editor`. |
 | Bluetooth | The adapter on or off and visible, pairing, connecting and forgetting devices. Pairing questions come from `niwaniwa-bluetooth-agent`. |
 | Keyboard | Layouts and the key to switch between them, Caps Lock and the compose key, key repeat; and the computer's layout (for the login screen) through `localectl`. |
+| Keyboard shortcuts | Every keybinding by section: click its keys and press new ones, put the default back, or unbind it. Keys used twice are marked. |
 | Mouse & touchpad | Pointer speed and acceleration, left-handed, natural scrolling for mouse and touchpad, tap to click, touchpad off while typing, tap to drag and drag lock (a drag goes on after the finger lifts). |
 | Users | Your name on the login screen and your picture (through AccountsService), and your password (`passwd` in a terminal). |
 | Security | Fingerprints per finger, security keys, and where each is used: the login screen, `sudo`, the lock screen. |
@@ -317,9 +318,14 @@ takes one over. To start from nothing instead of the defaults, delete the
 ## Keybindings
 
 These are the keys every Niwaniwa session starts with. They follow Omarchy's
-where Omarchy has one, so someone coming from Omarchy finds the same keys. They
-are set in `/usr/share/niwaniwa/hypr/niwaniwa.lua`; to change one, add an
-`hl.bind` for the same keys to your `~/.config/hypr/hyprland.lua` (see "Your
+where Omarchy has one, so someone coming from Omarchy finds the same keys.
+They are listed in `/usr/share/niwaniwa/keybindings`, one per line as
+`name | keys | what it does`, and `niwaniwa.lua` binds them. Change one in
+Settings > Keyboard shortcuts, or with `niwaniwa-keys set <name> "<keys>"`
+(`niwaniwa-keys` lists the names); either writes `name=keys` to
+`~/.config/niwaniwa/keybindings` and reloads Hyprland, and `niwaniwa-keys
+reset <name>` gives the default back. Bindings of your own that are not in
+the list go in `~/.config/hypr/hyprland.lua` as `hl.bind` lines (see "Your
 own configuration" above).
 
 **Applications**
@@ -623,6 +629,8 @@ rides the newest, so it can never be pruned away. Change
 | `build_files/sysfiles/usr/libexec/niwaniwa-auth-quick` | Tells the login screen's PAM whether to ask for a fingerprint or key. |
 | `build_files/sysfiles/etc/xdg/hypr/hyprlock.conf` | The lock screen. |
 | `build_files/sysfiles/usr/share/niwaniwa/settings` | The default settings. |
+| `build_files/sysfiles/usr/share/niwaniwa/keybindings` | The keybindings and their default keys. |
+| `build_files/sysfiles/usr/bin/niwaniwa-keys` | Lists the keybindings and changes them for your account. |
 | `build_files/sysfiles/usr/lib/tmpfiles.d/10-image-var-dirs.conf` | Recreates the `/var` directories the installed packages expect, on every boot. |
 | `build_files/sysfiles/usr/lib/bootc/kargs.d/00-graphical-boot.toml` | Kernel arguments (`rhgb quiet`) so plymouth draws a boot splash. |
 | `build_files/sysfiles/usr/lib/systemd/system/bootc-fetch-apply-updates.service.d/10-stage-only.conf` | Makes the update timer stage updates without rebooting. |

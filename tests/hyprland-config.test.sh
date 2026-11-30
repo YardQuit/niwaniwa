@@ -72,10 +72,11 @@ window_animation_ms=250
 window_blur=false
 window_shadow=false
 SETTINGS
+printf 'terminal=SUPER + T, SUPER + code:36\nfloat=\n' > "${WORK}/home/.config/niwaniwa/keybindings"
 cat > "${WORK}/home/.config/niwaniwa/monitors.lua" <<'LUA'
 hl.monitor({ output = "Virtual-1", mode = "preferred", position = "auto", scale = 1, transform = 0 })
 LUA
-verify "with an account's settings and monitors.lua" hypr/niwaniwa.lua
+verify "with an account's settings, keybindings and monitors.lua" hypr/niwaniwa.lua
 
 printf 'repeat_rate=fast\npointer_acceleration=maybe\n' > "${WORK}/home/.config/niwaniwa/settings"
 verify "settings that are not numbers or true/false fall back to the defaults" hypr/niwaniwa.lua

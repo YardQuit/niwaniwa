@@ -1,0 +1,76 @@
+#!/usr/bin/bash
+#
+# niwaniwa-keys - lists and changes the keybindings.
+#
+# Usage:
+#   niwaniwa-keys                    list every binding, one per line:
+#                                    section|name|keys|default keys|what it does
+#   niwaniwa-keys set <name> <keys>  give a binding other keys for this account;
+#                                    empty keys unbind it
+#   niwaniwa-keys reset <name>       give a binding its default keys again
+#
+# The bindings and their defaults are in /usr/share/niwaniwa/keybindings; an
+# account's own keys go in ~/.config/niwaniwa/keybindings as "name=keys"
+# lines. Keys are written as Hyprland takes them ("SUPER + SHIFT + F"),
+# several separated by ", ". niwaniwa.lua binds them, and Hyprland is
+# reloaded after a change.
+set -euo pipefail
+
+## NIWANIWA_DATA_DIR replaces /usr/share/niwaniwa, for the tests.
+DEFAULTS="${NIWANIWA_DATA_DIR:-/usr/share/niwaniwa}/keybindings"
+USER_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/niwaniwa/keybindings"
+
+list() {  # prints section|name|keys|default|description for every binding, the account's keys winning
+    awk -F'|' '
+        function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+        FILENAME == ARGV[1] {
+            if (match($0, /^[ \t]*[A-Za-z0-9_]+[ \t]*=/)) {
+                eq = index($0, "=")
+                own[trim(substr($0, 1, eq - 1))] = trim(substr($0, eq + 1))
+            }
+            next
+        }
+        /^[ \t]*#/ || /^[ \t]*$/ { next }
+        /^\[.*\]$/ { section = substr($0, 2, length($0) - 2); next }
+        NF >= 3 {
+            name = trim($1); keys = trim($2)
+            print section "|" name "|" ((name in own) ? own[name] : keys) "|" keys "|" trim($3)
+        }
+    ' <([ -f "${USER_FILE}" ] && cat "${USER_FILE}") "${DEFAULTS}"
+}
+
+known() {  # $1: name; succeeds when the defaults list it
+    list | cut -d'|' -f2 | grep -qxF "$1"
+}
+
+write_own() {  # $1: name, $2: keys or nothing; replaces the account's line for the name, or removes it with no $2
+    mkdir -p "$(dirname "${USER_FILE}")"
+    touch "${USER_FILE}"
+    {
+        grep -vE "^[[:space:]]*$1[[:space:]]*=" "${USER_FILE}" || true
+        [ $# -lt 2 ] || echo "$1=$2"
+    } > "${USER_FILE}.new"
+    mv "${USER_FILE}.new" "${USER_FILE}"
+    hyprctl reload >/dev/null 2>&1 || true
+}
+
+case "${1:-}" in
+    "")
+        list
+        ;;
+    set)
+        [ $# -eq 3 ] || { echo "Usage: niwaniwa-keys set <name> <keys>" >&2; exit 2; }
+        known "$2" || { echo "No binding named $2" >&2; exit 1; }
+        [[ $3 != *$'\n'* && $3 != *'|'* ]] || { echo "Keys are one line without a \"|\"." >&2; exit 2; }
+        write_own "$2" "$3"
+        ;;
+    reset)
+        [ $# -eq 2 ] || { echo "Usage: niwaniwa-keys reset <name>" >&2; exit 2; }
+        known "$2" || { echo "No binding named $2" >&2; exit 1; }
+        write_own "$2"
+        ;;
+    *)
+        echo "Usage: niwaniwa-keys [set <name> <keys> | reset <name>]" >&2
+        exit 2
+        ;;
+esac
