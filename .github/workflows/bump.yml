@@ -1,0 +1,142 @@
+---
+# Moves the pins in packages/sources to each upstream's newest stable release,
+# one group at a time (scripts/bump-sources.sh names the groups), and pushes a
+# group's move to the branch when the image builds with it and every test
+# passes. When something fails the branch keeps the pins that worked, the run
+# turns red with the reason in its log, and the next night tries again.
+#
+# The build and the tests run in this job instead of on a pushed branch,
+# because a push made with the workflow's own token starts no other workflow.
+# For the same reason the image is published by build.yml's nightly run, not
+# here; the packages image is pushed here already, so that run does not
+# compile the sources again.
+name: Bump pinned sources
+
+on:
+  # Three hours before build.yml's nightly run, which is about how long the
+  # three groups take when each has something new.
+  schedule:
+    - cron: "00 01 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    name: Bump ${{ matrix.group }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # to push the move
+      packages: write   # to publish the packages image built for it
+    strategy:
+      fail-fast: false
+      # One group at a time, each starting from the branch as the one before
+      # left it, so two moves never race to push.
+      max-parallel: 1
+      matrix:
+        group: [hyprland, quickshell, gliff]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # The branch's tip now rather than the commit the run started from:
+          # the group before this one may have pushed since.
+          ref: ${{ github.ref_name }}
+          # Upstream code is compiled below; no token stays in .git/config
+          # meanwhile. The push step passes it on its own command line.
+          persist-credentials: false
+
+      - name: Look for new releases
+        id: bump
+        env:
+          GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GROUP: ${{ matrix.group }}
+        run: |
+          set -euo pipefail
+          ./scripts/bump-sources.sh "${GROUP}" > "${RUNNER_TEMP}/moved"
+          if [ ! -s "${RUNNER_TEMP}/moved" ]; then
+            echo "Nothing new in the ${GROUP} group."
+            echo "moved=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          {
+            echo "### The ${GROUP} group"
+            echo
+            echo '```'
+            cat "${RUNNER_TEMP}/moved"
+            echo '```'
+          } | tee -a "${GITHUB_STEP_SUMMARY}"
+          echo "moved=true" >> "${GITHUB_OUTPUT}"
+
+      - name: Prepare the runner
+        if: steps.bump.outputs.moved == 'true'
+        uses: ./.github/actions/prepare-runner
+
+      - name: Commit the move
+        if: steps.bump.outputs.moved == 'true'
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898276+github-actions[bot]@users.noreply.github.com"
+          {
+            echo "Update $(awk '{print $1}' "${RUNNER_TEMP}/moved" | paste -sd, - | sed 's/,/, /g')"
+            echo
+            echo "The ${GROUP} group of source packages moves to the newest"
+            echo "releases. The image built and every test passed with them."
+            echo
+            awk '{print $1 " " $2 " -> " $3}' "${RUNNER_TEMP}/moved"
+          } > "${RUNNER_TEMP}/message"
+          git commit -q -F "${RUNNER_TEMP}/message" packages/sources
+
+      # The same commands as a local build: scripts/packages-image.sh compiles
+      # the source packages and publishes them under their new key, and
+      # scripts/build.sh builds localhost/niwaniwa:latest from them, which
+      # runs build.sh's checks that each program starts and finds its
+      # libraries.
+      - name: Build
+        if: steps.bump.outputs.moved == 'true'
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # The published name lives in build.yml, where set-image-name.sh
+          # changes it.
+          IMAGE_NAME="$(sed -n 's/^  IMAGE_NAME: "\(.*\)"$/\1/p' .github/workflows/build.yml)"
+          podman login ghcr.io --username "${GITHUB_ACTOR}" --password "${REGISTRY_TOKEN}"
+          PACKAGES_IMAGE="$(./scripts/packages-image.sh \
+            "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME,,}-packages" --push)"
+          export PACKAGES_IMAGE
+          ./scripts/build.sh
+
+      # With the image there, the tests that need it run as well: Hyprland
+      # reads the session's configuration, QuickShell loads the shell.
+      - name: Tests
+        if: steps.bump.outputs.moved == 'true'
+        run: |
+          set -euo pipefail
+          for suite in tests/*.test.sh; do
+            echo "=== ${suite} ==="
+            "${suite}"
+          done
+
+      # If the branch moved during the build, the commit goes on top of it.
+      # A conflict means another change to packages/sources came first; the
+      # next run starts from that.
+      - name: Push
+        if: steps.bump.outputs.moved == 'true'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          REMOTE="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if ! git push --quiet "${REMOTE}" "HEAD:refs/heads/${GITHUB_REF_NAME}"; then
+            git fetch --quiet "${REMOTE}" "${GITHUB_REF_NAME}"
+            git rebase FETCH_HEAD
+            git push --quiet "${REMOTE}" "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          fi

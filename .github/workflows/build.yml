@@ -69,23 +69,13 @@ jobs:
       image_name: ${{ steps.build.outputs.image_name }}
 
     steps:
-      # Bootable images are big (several GB). The runner ships with toolchains
-      # you don't need; removing them buys ~25 GB of disk.
-      - name: Free up disk space
-        run: |
-          sudo rm -rf \
-            /usr/share/dotnet \
-            /usr/share/swift \
-            /usr/local/lib/android \
-            /usr/local/.ghcup \
-            /opt/hostedtoolcache/CodeQL \
-            /opt/google/chrome \
-            /opt/microsoft
-          df -h /
-
       # Dependabot (.github/dependabot.yml) keeps these action versions current.
       - name: Checkout
         uses: actions/checkout@v7
+
+      # Frees ~25 GB of disk and sets podman's storage driver.
+      - name: Prepare the runner
+        uses: ./.github/actions/prepare-runner
 
       # Every per-project name in this repository - the image name here, the
       # signature policy scope in build_files/build.sh, the kickstart in
@@ -185,22 +175,6 @@ jobs:
           fi
           echo "SIGNING_SECRET matches build_files/cosign.pub."
 
-      # Use the kernel's overlay driver, not fuse-overlayfs. An empty
-      # mount_program means "none"; podman still falls back to fuse-overlayfs
-      # by itself if native overlay is unusable.
-      - name: Configure podman storage
-        run: |
-          set -euo pipefail
-          mkdir -p ~/.config/containers
-          cat > ~/.config/containers/storage.conf <<'EOF'
-          [storage]
-          driver = "overlay"
-
-          [storage.options.overlay]
-          mount_program = ""
-          EOF
-          podman info --format 'storage driver: {{.Store.GraphDriverName}} {{.Store.GraphOptions}}'
-
       # Hyprland, its libraries and QuickShell are compiled from source into
       # RPMs (packages/). That takes the better part of an hour, and their
       # inputs rarely change, so the RPMs are published as a small image of
@@ -208,7 +182,8 @@ jobs:
       # file in packages/ changes or Fedora ships a new Qt, which QuickShell
       # must be rebuilt for. When an image with this run's key exists it is
       # pulled and the compile is skipped; otherwise the RPMs are built here
-      # and, on a run that publishes, pushed for the runs after it.
+      # and, on a run that publishes, pushed for the runs after it
+      # (scripts/packages-image.sh).
       - name: Packages image
         id: packages
         env:
@@ -220,25 +195,10 @@ jobs:
         run: |
           set -euo pipefail
 
-          KEY="$(./scripts/packages-key.sh)"
-          REF="${IMAGE_REGISTRY,,}/${IMAGE_NAME,,}-packages:${KEY}"
-          echo "Packages image: ${REF}"
-
           podman login ghcr.io --username "${GITHUB_ACTOR}" --password "${REGISTRY_TOKEN}"
-          if podman pull --quiet "${REF}" > /dev/null 2>&1; then
-            echo "Published already; the source packages are not compiled again."
-          else
-            echo "Not published yet; compiling the source packages."
-            podman build --file ./Containerfile --format docker \
-              --target packages --tag "${REF}" .
-            if [ "${PUBLISH}" = "true" ]; then
-              podman push "${REF}"
-            fi
-            # The compile stage leaves several GB of compilers and -devel
-            # packages behind as untagged layers; the image build needs the
-            # disk more.
-            podman image prune --force > /dev/null
-          fi
+          PUSH=""
+          if [ "${PUBLISH}" = "true" ]; then PUSH="--push"; fi
+          REF="$(./scripts/packages-image.sh "${IMAGE_REGISTRY,,}/${IMAGE_NAME,,}-packages" ${PUSH:+"${PUSH}"})"
           echo "ref=${REF}" >> "${GITHUB_OUTPUT}"
 
       - name: Build image

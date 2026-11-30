@@ -1,0 +1,42 @@
+---
+# Readies a GitHub-hosted runner for building bootable images with podman.
+# Used by every workflow that builds: build.yml, bump.yml and build-disk.yml.
+name: Prepare the runner
+description: Free disk space and set podman to the kernel's overlay driver.
+
+runs:
+  using: composite
+  steps:
+    # Bootable images are big (several GB), ISOs bigger still. The runner
+    # ships with toolchains nothing here needs; removing them buys ~25 GB of
+    # disk.
+    - name: Free up disk space
+      shell: bash
+      run: |
+        sudo rm -rf \
+          /usr/share/dotnet \
+          /usr/share/swift \
+          /usr/local/lib/android \
+          /usr/local/.ghcup \
+          /opt/hostedtoolcache/CodeQL \
+          /opt/google/chrome \
+          /opt/microsoft
+        df -h /
+
+    # Use the kernel's overlay driver, not fuse-overlayfs. An empty
+    # mount_program means "none"; podman still falls back to fuse-overlayfs
+    # by itself if native overlay is unusable. This is the rootless podman's
+    # setting; "sudo podman" keeps its own.
+    - name: Configure podman storage
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir -p ~/.config/containers
+        cat > ~/.config/containers/storage.conf <<'EOF'
+        [storage]
+        driver = "overlay"
+
+        [storage.options.overlay]
+        mount_program = ""
+        EOF
+        podman info --format 'storage driver: {{.Store.GraphDriverName}} {{.Store.GraphOptions}}'

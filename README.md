@@ -478,9 +478,22 @@ an hour. If not, it compiles the packages and publishes them for the next run.
 The `Containerfile` takes the image as `--build-arg PACKAGES_IMAGE=...`;
 without it, as in a local build, the RPMs come from the `packages` stage.
 
-A daily job that checks for new upstream releases, edits `sources` and tests
-the result is planned. It does not exist yet, so versions are moved by hand for
-now.
+Nobody edits the versions in `sources` by hand. Each night
+`.github/workflows/bump.yml` runs `scripts/bump-sources.sh` for three groups
+in turn: the Hyprland chain (the hyprwm libraries, Hyprland, its companions
+and glaze), QuickShell with cpptrace, and gliff. The Hyprland chain moves as
+one, because hyprutils changes its soname often and its pieces are only known
+to work together. For each package in a group the script looks up the newest
+stable GitHub release; when it is newer than the pin, it writes the new
+version, url and sha256 (and QuickShell's `GIT_REVISION`). The job then
+builds the packages and the image, runs every test against that image, and
+pushes the change only when all of it passes. A failure leaves the pins as
+they were, and the run says why. The image built from new pins is published
+by the nightly build three hours later.
+
+To move a pin yourself, run the script for its group and commit the result:
+`./scripts/bump-sources.sh quickshell`. A new line in `sources` must be added
+to a group in that script, or every run fails until it is.
 
 ## What you need
 
@@ -640,10 +653,15 @@ rides the newest, so it can never be pruned away. Change
 | `disk_config/iso.toml` | Installer settings for the ISO. |
 | `scripts/set-image-name.sh` | Renames the image everywhere in this repository; `--check` reports placeholders the template left behind. |
 | `scripts/build.sh` | Builds the container locally. |
+| `scripts/bump-sources.sh` | Moves a group of pins in `packages/sources` to the newest upstream releases. |
+| `scripts/packages-key.sh` | Prints the tag of the packages image for this checkout. |
+| `scripts/packages-image.sh` | Pulls the packages image for this checkout, or builds it (and publishes it with `--push`). |
 | `scripts/build-disk.sh` | Builds an ISO or VM disk locally. |
 | `tests/` | Tests for the scripts, the README and the QuickShell windows. Need no network or root; `quickshell-load.test.sh` uses a built image and is skipped without one. |
 | `.github/workflows/build.yml` | Builds and publishes the container image, and prunes old versions. |
 | `.github/workflows/build-disk.yml` | Builds the installer ISO on demand. |
+| `.github/workflows/bump.yml` | Nightly: moves the source pins to new releases, builds and tests, and pushes the move when everything passes. |
+| `.github/actions/prepare-runner/` | Frees disk space on the runner and sets podman's storage driver, for the workflows that build. |
 | `.github/workflows/checks.yml` | ShellCheck, the rename tests, and a parse of every YAML and TOML file. |
 | `.github/workflows/base-check.yml` | Weekly: can the other bases still install what `build.sh` asks for? |
 | `.github/dependabot.yml` | Keeps the actions the workflows use up to date. The base image is left to you. |
@@ -816,6 +834,10 @@ CI derives from them is unaffected.
 
 A local container build is a good way to test package names quickly; you do not
 need to push to test whether the image builds.
+
+A local build compiles the source packages itself, which takes most of an
+hour the first time. To use RPMs already built, name a packages image:
+`PACKAGES_IMAGE=$(./scripts/packages-image.sh ghcr.io/<owner>/niwaniwa-packages) ./scripts/build.sh`.
 
 `./scripts/build-disk.sh --check qcow2` runs the checks a real build would -
 which config file it would read, and the placeholder-password refusal below -
