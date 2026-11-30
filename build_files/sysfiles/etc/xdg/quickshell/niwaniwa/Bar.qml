@@ -1,7 +1,7 @@
 // The top bar, in the manner of a terminal's status line: by default the
 // workspaces and the active workspace's layout on the left, the window title
-// in the middle, and applets, tray, network, Bluetooth, volume, battery and
-// clock on the right. Which items show, where and in what order is set in
+// in the middle, and applets, tray, network, Bluetooth, volume, battery,
+// clock and the power menu on the right. Which items show, where and in what order is set in
 // Settings (see BarLayout.qml).
 //
 // Readings are a short muted name and a value, "vol 45%"; the focused
@@ -112,6 +112,7 @@ PanelWindow {
         volume: volume,
         battery: battery,
         clock: clock,
+        power: power,
     })
 
     // Hyprland reports a workspace's layout only in its IPC data, so refresh
@@ -336,6 +337,89 @@ PanelWindow {
                 text: Qt.formatDateTime(time.date, "HH:mm")
                 font.bold: true
                 font.pixelSize: Theme.fontSizeHeading
+            }
+        }
+    }
+
+    // "⏻", opening a menu to log out, suspend or shut down. Suspending locks
+    // the screen first (hypridle's before_sleep_cmd).
+    Component {
+        id: power
+
+        Label {
+            id: button
+            text: "⏻"
+            font.pixelSize: Theme.fontSizeHeading
+            color: menu.visible || area.containsMouse ? Theme.accent : Theme.muted
+
+            MouseArea {
+                id: area
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: menu.visible = !menu.visible
+            }
+
+            PopupWindow {
+                id: menu
+                anchor.item: button
+                anchor.rect.y: button.height + 6
+                anchor.edges: Edges.Bottom | Edges.Right
+                anchor.gravity: Edges.Bottom | Edges.Left
+                implicitWidth: entries.implicitWidth + 2
+                implicitHeight: entries.implicitHeight + 2
+                color: "transparent"
+
+                HyprlandFocusGrab {
+                    active: menu.visible
+                    windows: [menu]
+                    onCleared: menu.visible = false
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: Theme.background
+                    border.width: 1
+                    border.color: Theme.accent
+
+                    Column {
+                        id: entries
+                        x: 1
+                        y: 1
+
+                        Repeater {
+                            model: [
+                                { label: "log out", command: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
+                                { label: "suspend", command: ["systemctl", "suspend"] },
+                                { label: "shut down", command: ["systemctl", "poweroff"] },
+                            ]
+
+                            Rectangle {
+                                id: entry
+                                required property var modelData
+                                width: 150
+                                height: Theme.barHeight
+                                color: entryArea.containsMouse ? Theme.accent : "transparent"
+
+                                Label {
+                                    anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                                    text: entry.modelData.label
+                                    font.bold: entryArea.containsMouse
+                                    color: entryArea.containsMouse ? Theme.background : Theme.foreground
+                                }
+
+                                MouseArea {
+                                    id: entryArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    onClicked: {
+                                        menu.visible = false;
+                                        Quickshell.execDetached(entry.modelData.command);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

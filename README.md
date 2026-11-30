@@ -151,7 +151,7 @@ and a value (`vol 45%`); what is chosen is shown reversed.
 | File | Purpose |
 | --- | --- |
 | `shell.qml` | Puts a bar on every screen. |
-| `Bar.qml` | The top bar: by default workspaces and the active workspace's layout on the left, the window title in the middle, installed applets, tray, network, Bluetooth, volume, battery and clock on the right. |
+| `Bar.qml` | The top bar: by default workspaces and the active workspace's layout on the left, the window title in the middle, installed applets, tray, network, Bluetooth, volume, battery, clock and the power menu (log out, suspend, shut down) on the right. |
 | `BarLayout.qml` | Which items the bar shows, on which side and in what order, from the `bar_*` settings (Settings' Top bar panel), and the applets installed; see [Bar applets](#bar-applets). |
 | `Launcher.qml` | The application launcher on `Super+Space`: type to search the installed applications, Enter starts one. Those you start most often come first among equal matches; the counts are in `~/.local/state/niwaniwa/launcher-history`. |
 | `Theme.qml` | Colours, font and sizes shared by the bar, the applets, the login screen and Settings, read from the current theme. |
@@ -187,7 +187,7 @@ QuickShell like the bar and in the same colours. Its panels:
 | Panel | What it changes |
 | --- | --- |
 | Appearance | The theme, and the wallpaper among the theme's backgrounds and your pictures in `~/Pictures/Wallpapers`. |
-| Top bar | Which items the bar shows, on which side and in what order: workspaces, layout, window title, tray, network, Bluetooth, volume, battery, clock and each installed applet. |
+| Top bar | Which items the bar shows, on which side and in what order: workspaces, layout, window title, tray, network, Bluetooth, volume, battery, clock, power menu and each installed applet. |
 | Displays | Each screen's resolution, scale, rotation and place, and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. |
 | Sound | Output and input devices, their volume and mute, and each playing application's volume. |
 | Power | The battery, the power mode (performance, balanced, power saver), and when the screen locks and turns off and when the computer suspends, separately on AC and on battery. |

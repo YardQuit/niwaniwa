@@ -42,10 +42,11 @@ touchpad_disable_while_typing=true
 
 # The top bar: the items on each side, in order, and the items turned off,
 # all comma-separated. The items are workspaces, layout, title, tray,
-# network, bluetooth, volume, battery, clock, and applet:<id> for an applet
-# in /usr/share/quickshell/bar-applets/. An applet named nowhere comes first
-# on the right. Settings' Top bar panel writes these.
+# network, bluetooth, volume, battery, clock, power (the menu to log out,
+# suspend or shut down), and applet:<id> for an applet in
+# /usr/share/quickshell/bar-applets/. An applet named nowhere comes first on
+# the right. Settings' Top bar panel writes these.
 bar_left=workspaces,layout
 bar_center=title
-bar_right=tray,network,bluetooth,volume,battery,clock
+bar_right=tray,network,bluetooth,volume,battery,clock,power
 bar_hidden=

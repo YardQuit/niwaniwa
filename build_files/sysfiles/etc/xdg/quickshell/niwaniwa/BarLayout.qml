@@ -34,6 +34,7 @@ Singleton {
         { id: "volume", name: "Volume", side: "right" },
         { id: "battery", name: "Battery", side: "right" },
         { id: "clock", name: "Clock", side: "right" },
+        { id: "power", name: "Power menu", side: "right" },
     ]
     readonly property var sideNames: ["left", "center", "right"]
 

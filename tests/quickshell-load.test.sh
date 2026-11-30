@@ -132,12 +132,12 @@ check_sides() {  # $1: description, $2: expected, then qml_output's further opti
     if [ "${got}" = "${expected}" ]; then ok "${name}"; else fail "${name}"; echo "        got: ${got}"; fi
 }
 check_sides "the defaults, with no applet folder adding anything" \
-    "workspaces,layout | title | tray,network,bluetooth,volume,battery,clock"
+    "workspaces,layout | title | tray,network,bluetooth,volume,battery,clock,power"
 check_sides "the account's order and hidden items; unnamed parts go to their side's end" \
-    "clock,workspaces,layout | title | tray,network,bluetooth,battery" \
+    "clock,workspaces,layout | title | tray,network,bluetooth,battery,power" \
     -v "${WORK}/config:/tmp/.config/niwaniwa:ro,Z"
 check_sides "an applet named nowhere comes first on the right" \
-    "workspaces,layout | title | applet:demo,tray,network,bluetooth,volume,battery,clock" \
+    "workspaces,layout | title | applet:demo,tray,network,bluetooth,volume,battery,clock,power" \
     -v "${WORK}/applets:/tmp/.local/share/quickshell/bar-applets:ro,Z"
 
 echo "login screen"
