@@ -28,9 +28,10 @@ COPY build_files /
 ## packages/build-rpms.sh. Compilers and -devel packages stay in this stage;
 ## the image takes only the finished RPMs.
 ##
-## The download and the build are separate steps so that the build can run
-## with no network at all: anything that tries to fetch more at build time
-## fails here instead of quietly pulling in something unpinned. The cache
+## The download (sources, and the crates a Rust project pins) and the build
+## are separate steps so that the build can run with no network at all:
+## anything that tries to fetch more at build time fails here instead of
+## quietly pulling in something unpinned. The cache
 ## mount keeps finished RPMs between local builds, so a change near the end of
 ## packages/sources rebuilds only what comes after it.
 ##
@@ -42,7 +43,7 @@ RUN --mount=type=cache,dst=/var/cache/libdnf5 \
     dnf -y install --setopt=install_weak_deps=False \
         $(grep -vE '^[[:space:]]*(#|$)' /packages/build-requires)
 COPY packages /packages
-RUN /packages/build-rpms.sh fetch /sources
+RUN /packages/build-rpms.sh fetch /sources && /packages/build-rpms.sh vendor /sources
 RUN --network=none \
     --mount=type=cache,id=niwaniwa-rpms,dst=/var/cache/niwaniwa-rpms \
     /packages/build-rpms.sh build /sources /rpms /var/cache/niwaniwa-rpms

@@ -8,16 +8,20 @@
 
 abseil-cpp-devel
 cairo-devel
+cargo
 cli11-devel
 cmake
+dbus-devel
 file-devel
 gcc-c++
 glib2-devel
 glslang-devel
+gtk4-devel
 hwdata-devel
 iniparser-devel
 jemalloc-devel
 lcms2-devel
+libadwaita-devel
 libcanberra-devel
 libdisplay-info-devel
 libdrm-devel
@@ -35,6 +39,7 @@ librsvg2-devel
 libseat-devel
 libunwind-devel
 libuuid-devel
+libva-devel
 libwebp-devel
 libXcursor-devel
 libxcb-devel
@@ -45,6 +50,7 @@ lua-devel
 mesa-libEGL-devel
 mesa-libgbm-devel
 muParser-devel
+nasm
 ninja-build
 pam-devel
 pango-devel
@@ -63,12 +69,14 @@ qt6-qtwayland-devel
 re2-devel
 readline-devel
 rpm-build
+rust
 sdbus-cpp-devel
 spirv-tools
 systemd-devel
 systemd-rpm-macros
 tomlplusplus-devel
 vulkan-headers
+vulkan-loader-devel
 wayland-devel
 wayland-protocols-devel
 xcb-util-errors-devel

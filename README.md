@@ -100,6 +100,11 @@ that you can delete:
 - **Tuatara as the only editor.** The base image's nano and vi are removed,
   and `EDITOR` and `VISUAL` name Tuatara, so `git commit`, `sudoedit`,
   `visudo` and `systemctl edit` open it in the terminal.
+- **Remote desktop.** [gliff](https://github.com/omacom/gliff), Omarchy's
+  remote desktop for Hyprland over ssh, built from its release: run `gliff
+  user@host` (or Gliff in the launcher) to see and use another Hyprland
+  machine that runs an ssh server; this machine's `gliff-server` answers
+  the same way. See [Packages built from source](#packages-built-from-source).
 - **MEGA and Tailscale.** MEGAcmd from MEGA's own signed repository, with
   [megacmd-applet](https://github.com/YardQuit/megacmd-applet)'s core and its
   sync engine started at login (section 5b), and Tailscale from Fedora with
@@ -370,7 +375,8 @@ QuickShell bar that passes these two properties.
 ## Packages built from source
 
 Hyprland and QuickShell are not in Fedora, and neither are several libraries
-they need. The image builds them itself, in a separate stage of the
+they need, nor gliff, Omarchy's remote desktop for Hyprland over ssh. The
+image builds them itself, in a separate stage of the
 `Containerfile` called `packages-build`, then installs the finished RPMs in section
 3a of `build.sh` and checks that each program starts and that no library is
 missing. Compilers and `-devel` packages stay in that stage and never reach the
@@ -383,6 +389,7 @@ What is in `packages/`:
 | `sources` | The pin file: one line per package, in build order. |
 | `build-requires` | The Fedora packages the builder stage installs to compile everything. |
 | `cmake-project.spec` | One generic RPM spec for every CMake project. It also splits out a `-devel` package, so later packages can build against earlier ones. |
+| `<name>.spec` | A spec for one package that is not a CMake project, used in place of the generic one: `gliff.spec` builds gliff with Cargo. |
 | `build-rpms.sh` | Downloads, checks, builds and installs each package. |
 
 Each line of `sources` has these fields, separated by spaces:
@@ -400,8 +407,10 @@ A package can use anything listed above it, so order matters. Everything here
 is pinned to a version and a hash. Our own programs (section 5a) are the
 exception: they follow their newest release.
 
-The build runs in two steps. `build-rpms.sh fetch` downloads and verifies every
-tarball, and is the only step with a network. `build-rpms.sh build` then runs
+The build runs in three steps. `build-rpms.sh fetch` downloads and verifies every
+tarball. `build-rpms.sh vendor` downloads, for a Rust project, the crates its
+`Cargo.lock` pins, each checked by Cargo against the lock file's hash. These
+two are the only steps with a network. `build-rpms.sh build` then runs
 with `--network=none`, so a build that tries to fetch something more fails
 instead of pulling in an unpinned dependency. It installs each package into the
 builder as it goes, and copies the ones marked `yes` to `/rpms`.

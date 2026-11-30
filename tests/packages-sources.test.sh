@@ -100,6 +100,44 @@ else
     fail "build-rpms.sh fetch failed against the stubs"
 fi
 
+# The vendor step, with cargo a stub that makes a vendor folder: every
+# package with a spec of its own and a Cargo.lock gets its crates archive.
+# The test tarball has its Cargo.lock near the top and many files after it,
+# as a real one does, so tar is still listing when the lock file is seen.
+for spec in packages/*.spec; do
+    name="$(basename "${spec}" .spec)"
+    [ "${name}" != cmake-project ] || continue
+    version="$(awk -v n="${name}" '$1 == n { print $2 }' "${SOURCES}")"
+    [ -n "${version}" ] || continue
+    tree="${STUBS}/tree/${name}-${version}"
+    mkdir -p "${tree}/many"
+    touch "${tree}/Cargo.lock"
+    for i in $(seq 3000); do : > "${tree}/many/file-${i}"; done
+    tar -czf "${STUBS}/dl/${name}-${version}.tar.gz" -C "${STUBS}/tree" "${name}-${version}"
+done
+# The stub fails without a CARGO_HOME of its own, as cargo does in the bootc
+# builder, where HOME (/root) points at a /var/roothome that does not exist.
+cat > "${STUBS}/cargo" <<'STUB'
+#!/usr/bin/bash
+[ -n "${CARGO_HOME:-}" ] && mkdir -p "${CARGO_HOME}" || { echo "failed to acquire package cache lock" >&2; exit 101; }
+mkdir -p vendor/some-crate
+STUB
+chmod +x "${STUBS}/cargo"
+if PATH="${STUBS}:${PATH}" packages/build-rpms.sh vendor "${STUBS}/dl" >/dev/null 2>&1; then
+    for spec in packages/*.spec; do
+        name="$(basename "${spec}" .spec)"
+        version="$(awk -v n="${name}" '$1 == n { print $2 }' "${SOURCES}")"
+        [ "${name}" != cmake-project ] && [ -n "${version}" ] || continue
+        if tar -tzf "${STUBS}/dl/${name}-${version}-vendor.tar.gz" 2>/dev/null | grep -c '^vendor/some-crate/$' >/dev/null; then
+            ok "build-rpms.sh vendor stores ${name}'s crates"
+        else
+            fail "build-rpms.sh vendor stores ${name}'s crates"
+        fi
+    done
+else
+    fail "build-rpms.sh vendor failed against the stubs"
+fi
+
 echo
 echo "${PASS} passed, ${FAIL} failed"
 [ "${FAIL}" -eq 0 ]
