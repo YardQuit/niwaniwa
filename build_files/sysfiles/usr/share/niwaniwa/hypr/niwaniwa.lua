@@ -280,10 +280,13 @@ bind("XF86AudioPrev", "playerctl previous", locked)
 -- (the Bluetooth pairing agent, the VM clipboard agent)
 -- run as systemd user services once the environment is imported; entries
 -- meant only for other desktops are skipped by their OnlyShowIn lines.
+-- The polkit agent, which asks for the password when Settings or anything
+-- else needs an administrator, starts in the same command: its unit skips
+-- itself when WAYLAND_DISPLAY has not been imported yet, and each exec_cmd
+-- runs in parallel with the others.
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd --all"
-        .. " && systemctl --user start xdg-desktop-autostart.target")
-    hl.exec_cmd("systemctl --user start hyprpolkitagent")
+        .. " && systemctl --user start xdg-desktop-autostart.target hyprpolkitagent.service")
     hl.exec_cmd("niwaniwa-theme apply")
     hl.exec_cmd("niwaniwa-vm-display")
     hl.exec_cmd("niwaniwa-idle")
