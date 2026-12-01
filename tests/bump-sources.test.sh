@@ -77,7 +77,7 @@ cat > "${WORK}/fixture" <<'EOF'
 hyprutils 0.14.4 yes https://github.com/hyprwm/hyprutils/archive/refs/tags/v0.14.4.tar.gz aaaa
 glaze 7.2.0 no https://github.com/stephenberry/glaze/archive/refs/tags/v7.2.0.tar.gz bbbb -Dglaze_DEVELOPER_MODE=OFF -DBUILD_TESTING=OFF
 hyprland 0.57.2 yes https://github.com/hyprwm/Hyprland/releases/download/v0.57.2/source-v0.57.2.tar.gz cccc
-hyprlock 0.9.7 yes https://github.com/hyprwm/hyprlock/archive/refs/tags/v0.9.7.tar.gz dddd
+hypridle 0.1.8 yes https://github.com/hyprwm/hypridle/archive/refs/tags/v0.1.8.tar.gz dddd
 cpptrace 1.0.4 yes https://github.com/jeremy-rifkin/cpptrace/archive/refs/tags/v1.0.4.tar.gz eeee -DBUILD_SHARED_LIBS=ON
 quickshell 0.3.2 yes https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.2.tar.gz ffff -DDISTRIBUTOR=niwaniwa -DGIT_REVISION=4f508be500dea6e5732cc3d50382a0048b17e7b1 -DX11=OFF
 gliff 0.4.3 yes https://github.com/omacom/gliff/archive/refs/tags/v0.4.3.tar.gz 9999
@@ -86,7 +86,7 @@ cat > "${WORK}/releases" <<'EOF'
 hyprwm/hyprutils v0.14.10
 stephenberry/glaze v7.3.0
 hyprwm/Hyprland v0.57.2
-hyprwm/hyprlock v0.9.6
+hyprwm/hypridle v0.1.7
 jeremy-rifkin/cpptrace v1.1.0-rc1
 quickshell-mirror/quickshell v0.3.3
 omacom/gliff v0.4.3
@@ -107,7 +107,7 @@ check "a moved line keeps its CMake flags" \
 check "a package already at the newest release stays as it was" \
     grep -qxF "$(grep '^hyprland ' "${WORK}/fixture")" "${WORK}/sources"
 check "a release older than the pin is not taken" \
-    grep -qxF "$(grep '^hyprlock ' "${WORK}/fixture")" "${WORK}/sources"
+    grep -qxF "$(grep '^hypridle ' "${WORK}/fixture")" "${WORK}/sources"
 check "the other groups and the comments are untouched" \
     test "$(grep -vE '^(hyprutils|glaze) ' "${WORK}/sources")" = "$(grep -vE '^(hyprutils|glaze) ' "${WORK}/fixture")"
 

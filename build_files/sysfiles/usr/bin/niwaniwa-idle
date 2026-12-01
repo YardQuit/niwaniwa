@@ -81,8 +81,12 @@ write_config() {  # $1: ac or battery
     {
         echo "# Written by niwaniwa-idle for the power source \"$1\"; replaced when it changes."
         echo 'general {'
-        echo '    lock_cmd = pidof hyprlock || hyprlock'
-        [ "${lock_on}" = never ] || echo '    before_sleep_cmd = loginctl lock-session'
+        echo '    lock_cmd = niwaniwa-lock'
+        if [ "${lock_on}" != never ]; then
+            ## A suspend waits until Hyprland reports the screen locked.
+            echo '    before_sleep_cmd = loginctl lock-session'
+            echo '    inhibit_sleep = 3'
+        fi
         echo "    after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'"
         echo '}'
         if [ "${saver}" -gt 0 ]; then

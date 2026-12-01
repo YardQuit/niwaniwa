@@ -1,0 +1,7 @@
+#%PAM-1.0
+# The lock screen's security key, asked on Enter with nothing typed.
+# niwaniwa-auth-lock holds the key's line when Settings > Security chose a key
+# for the lock screen (written by /usr/libexec/niwaniwa-admin); otherwise it
+# is empty and nothing unlocks here.
+auth       include      niwaniwa-auth-lock
+auth       required     pam_deny.so

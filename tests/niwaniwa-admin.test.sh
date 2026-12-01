@@ -60,11 +60,17 @@ check "keys use the fixed origin and the root-owned file" "1" \
 check "none leaves no auth line" "0" "$(grep -c '^auth' "${login}")"
 
 "${ADMIN}" auth lock fingerprint,key
-check "the lock screen reads fingerprints itself" "0" "$(grep -c pam_fprintd "${WORK}/etc/pam.d/niwaniwa-auth-lock")"
-check "but keys go through PAM" "1" "$(grep -c pam_u2f "${WORK}/etc/pam.d/niwaniwa-auth-lock")"
-check "hyprlock's fingerprint is switched on" "1" "$(grep -c 'enabled = true' "${WORK}/etc/niwaniwa/hyprlock-auth.conf")"
+lock_finger="${WORK}/etc/pam.d/niwaniwa-auth-lock-fingerprint"
+check "the lock screen's key file has no fingerprint" "0" "$(grep -c pam_fprintd "${WORK}/etc/pam.d/niwaniwa-auth-lock")"
+check "but the key" "1" "$(grep -c pam_u2f "${WORK}/etc/pam.d/niwaniwa-auth-lock")"
+check "the fingerprint has a file of its own" "1" "$(grep -c '^auth.*sufficient.*pam_fprintd.so' "${lock_finger}")"
+check "with nothing else in it" "1" "$(grep -c '^auth' "${lock_finger}")"
 "${ADMIN}" auth lock key
-check "and off" "1" "$(grep -c 'enabled = false' "${WORK}/etc/niwaniwa/hyprlock-auth.conf")"
+check "and off, it has no auth line" "0" "$(grep -c '^auth' "${lock_finger}")"
+check "the key stays" "1" "$(grep -c pam_u2f "${WORK}/etc/pam.d/niwaniwa-auth-lock")"
+"${ADMIN}" auth sudo fingerprint
+check "other services leave the lock screen's fingerprint file alone" "0" "$(grep -c '^auth' "${lock_finger}")"
+check "and write no hyprlock file" "no" "$([ -e "${WORK}/etc/niwaniwa/hyprlock-auth.conf" ] && echo yes || echo no)"
 
 refused "an unknown service is refused" auth sshd fingerprint
 refused "an unknown method is refused" auth sudo password

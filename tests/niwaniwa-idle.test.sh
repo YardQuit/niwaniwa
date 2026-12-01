@@ -80,6 +80,8 @@ check_has "ending it asks for the password, by default" "on-resume = ${SAVER} st
 check_has "the screen turns off after the AC time" "timeout = 600" "${conf}"
 check_lacks "turning the screen off does not lock again" "loginctl lock-session; hyprctl dispatch" "${conf}"
 check_has "suspending locks" "before_sleep_cmd = loginctl lock-session" "${conf}"
+check_has "and waits until the screen is locked" "inhibit_sleep = 3" "${conf}"
+check_has "the lock is niwaniwa's own" "lock_cmd = niwaniwa-lock" "${conf}"
 check_lacks "no suspend on AC by default" "systemctl suspend" "${conf}"
 
 echo "the password when the screen turns off"
@@ -92,6 +94,7 @@ echo "never the password"
 niwaniwa-settings set lock_on never
 conf="$(config_after 3)"
 check_lacks "nothing locks, suspending neither" "lock-session" "${conf}"
+check_lacks "and a suspend does not wait for a lock" "inhibit_sleep" "${conf}"
 
 echo "no screensaver"
 niwaniwa-settings set screensaver_ac 0 lock_on screensaver

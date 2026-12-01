@@ -1,0 +1,22 @@
+#!/usr/bin/bash
+#
+# niwaniwa-lock - locks the screen.
+#
+# Usage:
+#   niwaniwa-lock
+#
+# Runs the lock screen, lock.qml from the niwaniwa QuickShell configuration,
+# as a QuickShell instance of its own, apart from the bar and the dock, so
+# that nothing they do can take the lock down with them. Only one runs at a
+# time: called again while one runs, it only notes so in the journal (a lock
+# screen that hangs before locking would otherwise go unnoticed). Super+Escape
+# runs it, and hypridle does (lock_cmd, written by niwaniwa-idle) when
+# "loginctl lock-session" asks for a lock.
+set -euo pipefail
+
+exec 9> "${XDG_RUNTIME_DIR:?}/niwaniwa-lock.lock"
+if ! flock -n 9; then
+    logger -t niwaniwa-lock "a lock screen is already running; not starting another"
+    exit 0
+fi
+exec qs -p /etc/xdg/quickshell/niwaniwa/lock.qml

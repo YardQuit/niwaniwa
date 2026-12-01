@@ -39,7 +39,7 @@ group_of() {  # $1: package name; prints its group, or nothing
     case "$1" in
         hyprwayland-scanner | hyprutils | hyprlang | hyprwire | hyprland-protocols | hyprcursor | \
             hyprgraphics | aquamarine | glaze | hyprland | hyprsunset | hyprpicker | hyprtoolkit | \
-            xdg-desktop-portal-hyprland | hyprpolkitagent | hyprland-guiutils | hyprlock | hypridle | \
+            xdg-desktop-portal-hyprland | hyprpolkitagent | hyprland-guiutils | hypridle | \
             hyprpaper)
             echo hyprland ;;
         cpptrace | quickshell) echo quickshell ;;

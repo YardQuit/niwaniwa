@@ -1,0 +1,4 @@
+#%PAM-1.0
+# The lock screen's password (lock.qml): the account's own password, checked
+# as at a text login.
+auth       include      login

@@ -975,14 +975,15 @@ systemctl set-default graphical.target
 ## greetd's PAM file comes in /usr/lib/pam.d, which PAM reads only when
 ## /etc/pam.d has no file of the same name, so it is copied to /etc/pam.d
 ## first. Every image build copies it afresh from that build's greetd. The
-## lock screen reads fingerprints itself (hyprlock's auth:fingerprint, in
-## /etc/niwaniwa/hyprlock-auth.conf, sourced by /etc/xdg/hypr/hyprlock.conf);
-## only security keys go through its PAM file. The checks fail the build if
-## an include did not go in.
+## lock screen's own PAM files (niwaniwa-lock, -key and -fingerprint, from
+## build_files/sysfiles) come with their includes; its fingerprint reader runs
+## beside the password field, so its line goes in a file of its own,
+## niwaniwa-auth-lock-fingerprint. The checks fail the build if an include
+## did not go in.
 
 pkg_install pam-u2f pamu2fcfg
 [ -e /etc/pam.d/greetd ] || install -m 0644 /usr/lib/pam.d/greetd /etc/pam.d/greetd
-for hook in greetd:login sudo:sudo hyprlock:lock; do
+for hook in greetd:login sudo:sudo niwaniwa-lock-key:lock; do
     pam="/etc/pam.d/${hook%%:*}"
     include="auth       include      niwaniwa-auth-${hook##*:}"
     grep -qxF "${include}" "${pam}" \

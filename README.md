@@ -145,6 +145,34 @@ agent (`niwaniwa-bluetooth-agent`, which asks in a small window before a
 device pairs) and the VM clipboard agent run; entries meant only for other
 desktops are skipped. The default boot target is `graphical.target`.
 
+**Lock screen.** `Super+Escape`, *lock* in the power menu, the idle times in
+Settings > Power and every suspend lock the screen with `niwaniwa-lock`. The
+screen is `lock.qml`, in the login screen's look and the current theme, run
+as a QuickShell instance of its own so that nothing in the bar can take it
+down. It locks through Wayland's session lock protocol: Hyprland itself hides
+the desktop and keeps input from every other program until the lock screen
+says the password was right, and a suspend waits until the screen is locked.
+The password is checked by PAM (`/etc/pam.d/niwaniwa-lock`), in a helper
+process of QuickShell's. When Settings > Security chooses them for the lock
+screen, a fingerprint works at any time and a security key on Enter with
+nothing typed, each through a PAM service of its own
+(`niwaniwa-lock-fingerprint`, `niwaniwa-lock-key`).
+
+If the lock screen ever crashes, the screen stays locked and Hyprland shows a
+message saying so. To get back in, switch to a text console with
+`Ctrl+Alt+F3`, log in, and start a new lock screen, which then unlocks as
+usual:
+
+```bash
+hyprctl --instance 0 eval 'hl.config({ misc = { allow_session_lock_restore = true } })'
+hyprctl --instance 0 dispatch 'hl.dsp.exec_cmd("niwaniwa-lock")'
+hyprctl --instance 0 eval 'hl.config({ misc = { allow_session_lock_restore = false } })'
+```
+
+The last command turns the setting off again: while it is on, any program in
+the session could replace the lock screen. Return with `Ctrl+Alt+F2` (or
+whichever console the session is on).
+
 **Bar.** The shell is a small QuickShell configuration in
 `/etc/xdg/quickshell/niwaniwa/`, started with `qs -c niwaniwa` when the session
 starts, with a bar on every screen. The bar, the launcher, the login screen
@@ -375,7 +403,7 @@ own configuration" above).
 
 | Keys | Action |
 | --- | --- |
-| `Super+Escape` | Lock the screen (hyprlock) |
+| `Super+Escape` | Lock the screen |
 | `Super+Shift+Escape` | Exit Hyprland |
 | `Super+Ctrl+Shift+Space` | Next theme |
 | `Print` | Screenshot of a region, to the clipboard |
@@ -634,7 +662,7 @@ rides the newest, so it can never be pruned away. Change
 | `build_files/sysfiles/usr/share/niwaniwa/hypr/niwaniwa.lua` | The desktop's Hyprland defaults and keybindings. Replaced by updates. |
 | `build_files/sysfiles/usr/share/niwaniwa/hypr/hyprland.lua` | The starter file copied to `~/.config/hypr/` on first login. |
 | `build_files/sysfiles/usr/share/wayland-sessions/niwaniwa.desktop` | The session entry the login screen lists. |
-| `build_files/sysfiles/etc/xdg/quickshell/niwaniwa/` | The QuickShell bar, theme and settings (`*.qml`), and the login screen (`greeter.qml`). |
+| `build_files/sysfiles/etc/xdg/quickshell/niwaniwa/` | The QuickShell bar, theme and settings (`*.qml`), the login screen (`greeter.qml`) and the lock screen (`lock.qml`, its checks in `LockAuth.qml`). |
 | `build_files/sysfiles/usr/share/niwaniwa/greeter/hyprland.lua` | The Hyprland that shows the login screen. |
 | `build_files/sysfiles/usr/bin/niwaniwa-control-center` | Opens the Settings app (`control-center.qml`). |
 | `build_files/sysfiles/usr/bin/niwaniwa-idle` | Locks, turns the screen off and suspends after the idle times, on AC or battery (runs hypridle). |
@@ -642,7 +670,9 @@ rides the newest, so it can never be pruned away. Change
 | `build_files/sysfiles/usr/libexec/niwaniwa-admin` | The root helper behind Settings > Security and the firewall switch (run through `pkexec`, polkit action `org.niwaniwa.admin`). |
 | `build_files/sysfiles/usr/libexec/niwaniwa-update` | The root helper behind Settings > About's update check and download (`bootc upgrade`; polkit action `org.niwaniwa.update`, without a password for an administrator at the computer). |
 | `build_files/sysfiles/usr/libexec/niwaniwa-auth-quick` | Tells the login screen's PAM whether to ask for a fingerprint or key. |
-| `build_files/sysfiles/etc/xdg/hypr/hyprlock.conf` | The lock screen. |
+| `build_files/sysfiles/usr/bin/niwaniwa-lock` | Locks the screen, running `lock.qml` once at a time. |
+| `build_files/sysfiles/usr/lib/systemd/logind.conf.d/20-lock-before-sleep.conf` | Gives the lock screen 15 seconds to come up before a suspend. |
+| `build_files/sysfiles/etc/pam.d/niwaniwa-lock*` | The lock screen's PAM services: the password, the security key and the fingerprint. |
 | `build_files/sysfiles/usr/share/niwaniwa/settings` | The default settings. |
 | `build_files/sysfiles/usr/share/niwaniwa/keybindings` | The keybindings and their default keys. |
 | `build_files/sysfiles/usr/bin/niwaniwa-keys` | Lists the keybindings and changes them for your account. |

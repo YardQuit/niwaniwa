@@ -27,7 +27,6 @@ hyprtoolkit 0.7.0 yes https://github.com/hyprwm/hyprtoolkit/archive/refs/tags/v0
 xdg-desktop-portal-hyprland 1.5.0 yes https://github.com/hyprwm/xdg-desktop-portal-hyprland/archive/refs/tags/v1.5.0.tar.gz 8f9eddad706b0bbca2dc24f9894e07969ec5aed163249d6eac3932cfaf38e6a9
 hyprpolkitagent 0.2.0 yes https://github.com/hyprwm/hyprpolkitagent/archive/refs/tags/v0.2.0.tar.gz dcb1147e28efe03f308513f9dad69ab54e3cb9eca38795c4498d968b4f5ec602
 hyprland-guiutils 0.2.2 yes https://github.com/hyprwm/hyprland-guiutils/archive/refs/tags/v0.2.2.tar.gz 16f92a6c5a22ac58e1fc313f6b202c188da45e804e1f21ff57dfd0da5c1a01b7
-hyprlock 0.9.7 yes https://github.com/hyprwm/hyprlock/archive/refs/tags/v0.9.7.tar.gz 01145790570ffabd31e9b528c517bdccae76f36e72d733f00c2696d9c3bf2c88
 hypridle 0.1.8 yes https://github.com/hyprwm/hypridle/archive/refs/tags/v0.1.8.tar.gz 08703613cc33cc796c2179bcaa6076e8618113f67b938daaf7535f90c7d39595
 hyprpaper 0.8.5 yes https://github.com/hyprwm/hyprpaper/archive/refs/tags/v0.8.5.tar.gz d5868931dc485fd2e798717ce885bc62abd1e00796ff921f31e1903147bff3bf
 hyprsunset 0.4.0 yes https://github.com/hyprwm/hyprsunset/archive/refs/tags/v0.4.0.tar.gz 5980e65ec650010e36c52e5f5acc0df9fd2d20051c63b89305bdc13276f237a6

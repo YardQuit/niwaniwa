@@ -348,8 +348,8 @@ PanelWindow {
 
     // "⏻", opening a menu with the stay awake and do not disturb switches,
     // then lock, log out, suspend, restart and shut down. Locking goes
-    // through logind, so hypridle (niwaniwa-idle) starts the one hyprlock. A cup stands before it while the
-    // computer stays awake. Suspending locks the screen first when Settings >
+    // through logind, so hypridle (niwaniwa-idle) starts the one lock screen (niwaniwa-lock). A cup stands
+    // before it while the computer stays awake. Suspending locks the screen first when Settings >
     // Power asks for the password.
     Component {
         id: power

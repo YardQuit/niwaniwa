@@ -29,7 +29,8 @@
 # Only niwaniwa's own files are written: /etc/niwaniwa/auth, which holds the
 # choices, /etc/pam.d/niwaniwa-auth-<service>, which the service's PAM file
 # includes before its password line (build.sh adds that line),
-# /etc/niwaniwa/hyprlock-auth.conf for hyprlock's own fingerprint reader,
+# /etc/pam.d/niwaniwa-auth-lock-fingerprint for the lock screen's fingerprint
+# reader, which runs beside its password field,
 # /etc/ssh/sshd_config.d/10-niwaniwa.conf for the ssh server's choices,
 # and /etc/niwaniwa/u2f_keys, the registered security keys, kept where only
 # root can change them so that nothing in a session can add a key of its
@@ -47,7 +48,6 @@ if [ "$(id -u)" != 0 ]; then
 fi
 STATE="${ROOT}/etc/niwaniwa/auth"
 KEYS="${ROOT}/etc/niwaniwa/u2f_keys"
-LOCK_CONF="${ROOT}/etc/niwaniwa/hyprlock-auth.conf"
 PAM_DIR="${ROOT}/etc/pam.d"
 ## The origin both pamu2fcfg and pam_u2f use, fixed so that renaming the
 ## computer does not orphan the keys.
@@ -90,7 +90,8 @@ write_file() {  # $1: path, $2: mode; the text on stdin replaces the file whole
 
 pam_file() {  # $1: service, $2: methods; writes /etc/pam.d/niwaniwa-auth-<service>
     local lines=() gate=""
-    ## The lock screen reads fingerprints itself, beside the password field.
+    ## The lock screen reads fingerprints beside the password field, through
+    ## a file of their own (lock_fingerprint_file).
     if [[ ,$2, == *,key,* ]]; then
         lines+=("auth       sufficient   pam_u2f.so authfile=/etc/niwaniwa/u2f_keys origin=${ORIGIN} appid=${ORIGIN} cue")
     fi
@@ -111,11 +112,12 @@ pam_file() {  # $1: service, $2: methods; writes /etc/pam.d/niwaniwa-auth-<servi
     } | write_file "${PAM_DIR}/niwaniwa-auth-$1" 0644
 }
 
-lock_conf() {  # $1: methods for the lock screen; writes hyprlock's fingerprint switch
-    local enabled=false
-    [[ ,$1, == *,fingerprint,* ]] && enabled=true
-    printf '# Written by niwaniwa-admin (Settings > Security).\nauth {\n    fingerprint {\n        enabled = %s\n    }\n}\n' \
-        "${enabled}" | write_file "${LOCK_CONF}" 0644
+lock_fingerprint_file() {  # $1: methods for the lock screen; writes /etc/pam.d/niwaniwa-auth-lock-fingerprint
+    {
+        echo "# Written by niwaniwa-admin (Settings > Security); replaced when the choice changes."
+        echo "# The lock screen's fingerprint reader: $([[ ,$1, == *,fingerprint,* ]] && echo on || echo off)."
+        [[ ,$1, != *,fingerprint,* ]] || echo "auth       sufficient   pam_fprintd.so max-tries=3 timeout=60"
+    } | write_file "${PAM_DIR}/niwaniwa-auth-lock-fingerprint" 0644
 }
 
 case "${1:-}" in
@@ -135,7 +137,7 @@ case "${1:-}" in
             done
         } | write_file "${STATE}" 0644
         pam_file "$2" "${methods}"
-        [ "$2" != lock ] || lock_conf "${methods}"
+        [ "$2" != lock ] || lock_fingerprint_file "${methods}"
         ;;
     key-add)
         [ $# -eq 2 ] || die "usage: key-add <credential>"

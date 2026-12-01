@@ -230,7 +230,7 @@ local actions = {
     scratchpad = hl.dsp.workspace.toggle_special("scratchpad"),
     move_to_scratchpad = hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }),
 
-    lock = sh("hyprlock"),
+    lock = sh("niwaniwa-lock"),
     log_out = sh("hyprctl dispatch 'hl.dsp.exit()'"),
     next_theme = sh("niwaniwa-theme next"),
     screenshot_region = sh("sh -c 'grim -g \"$(slurp)\" - | wl-copy'"),

@@ -2,7 +2,9 @@
 #
 # Loads the niwaniwa QuickShell configuration's windows inside a built image,
 # on Qt's offscreen platform, and fails on QML errors: every Settings panel,
-# the Bluetooth pairing prompt, the bar and the login screen.
+# the Bluetooth pairing prompt, the bar, the login screen and the lock
+# screen, whose password, key and fingerprint checks are run against PAM
+# services of the test's own.
 #
 # Usage:
 #   ./tests/quickshell-load.test.sh [image]
@@ -208,6 +210,101 @@ echo "login screen"
 sed -i 's/^        PanelWindow {/        FloatingWindow {/; /anchors { top: true; bottom: true/d; /exclusionMode:/d; /WlrLayershell/d' \
     "${WORK}/bar/greeter.qml"
 check_clean "the login screen loads" "${WORK}/bar" greeter.qml
+
+echo "lock screen"
+# The session lock needs a compositor, so a stand-in with the same properties
+# takes its place, and the screens are FloatingWindows.
+cat > "${WORK}/bar/LockStub.qml" <<'QML'
+import QtQuick
+Item {
+    property bool locked
+    property bool secure: true
+    default property list<QtObject> surfaces
+}
+QML
+sed -i 's/^    WlSessionLock {/    LockStub {/; s/^        WlSessionLockSurface {/        FloatingWindow {/' "${WORK}/bar/lock.qml"
+check_clean "the lock screen loads" "${WORK}/bar" lock.qml
+
+echo "lock screen checks"
+# LockAuth against PAM services of the test's own: the password is "right"
+# (pam_exec reads it), and the key and fingerprint services either let
+# anyone in (open) or no one (shut). The lock screen's choices come from a
+# stand-in /etc/niwaniwa/auth. Steps run a third of a second apart:
+# "type:<text>" is Enter with that text, "active" starts the fingerprint
+# reader, "maxtries" reports a fingerprint check that ran out of tries.
+cat > "${WORK}/bar/lock-auth.qml" <<'QML'
+import QtQuick
+import Quickshell
+import Quickshell.Services.Pam
+ShellRoot {
+    id: test
+    property var steps: Quickshell.env("STEPS").split(";")
+    property int step: 0
+    LockAuth {
+        id: auth
+        pamDirectory: Quickshell.env("PAM_DIR")
+        onSucceeded: console.warn("auth: succeeded")
+        onMessageChanged: if (message !== "") console.warn("auth: message " + message)
+        onFingerprintMessageChanged: console.warn("auth: fingerprint " + fingerprintMessage)
+    }
+    Timer {
+        interval: 330
+        repeat: true
+        running: test.step < test.steps.length
+        onTriggered: {
+            const s = test.steps[test.step++];
+            if (s.startsWith("type:"))
+                auth.submit(s.slice(5));
+            else if (s === "active")
+                auth.active = true;
+            else if (s === "maxtries")
+                auth.readerEnded(PamResult.MaxTries, 5000);
+        }
+    }
+}
+QML
+mkdir -m 0755 "${WORK}/pam" "${WORK}/pam/open" "${WORK}/pam/shut" "${WORK}/choice"
+printf '#!/bin/sh\n[ "$(tr -d "\\000")" = right ]\n' > "${WORK}/pam/check"
+for dir in open shut; do
+    echo "auth required pam_exec.so quiet expose_authtok /pam/check" > "${WORK}/pam/${dir}/niwaniwa-lock"
+done
+for service in niwaniwa-lock-key niwaniwa-lock-fingerprint; do
+    echo "auth required pam_permit.so" > "${WORK}/pam/open/${service}"
+    echo "auth required pam_deny.so" > "${WORK}/pam/shut/${service}"
+done
+chmod -R a+rX "${WORK}/pam"
+chmod 0755 "${WORK}/pam/check"
+lock_log() {  # $1: PAM services (open or shut), $2: lock= choice, $3: steps; prints LockAuth's lines
+    printf 'login=none\nsudo=none\nlock=%s\n' "$2" > "${WORK}/choice/auth"
+    chmod 0644 "${WORK}/choice/auth"
+    qml_output "${WORK}/bar" lock-auth.qml --user 973:973 -e PAM_DIR="/pam/$1" -e STEPS="$3" \
+        -v "${WORK}/pam:/pam:ro,Z" -v "${WORK}/choice:/etc/niwaniwa:ro,Z" | sed -n 's/.*WARN qml: auth: //p'
+}
+check_lock() {  # $1: description, $2: "unlocks" or "stays locked", then lock_log's arguments
+    local name="$1" want="$2" log got="stays locked"
+    shift 2
+    log="$(lock_log "$@")"
+    [ "$(grep -c '^succeeded$' <<< "${log}")" -eq 1 ] && got="unlocks"
+    if [ "${got}" = "${want}" ]; then ok "${name}"; else fail "${name}"; printf '        %s\n' "${log//$'\n'/$'\n'        }"; fi
+}
+check_lock "a wrong password stays locked" "stays locked" shut none "type:wrong"
+check_lock "the right one unlocks" "unlocks" shut none "type:wrong;type:right"
+check_lock "Enter with nothing typed does nothing when no key was chosen" "stays locked" open none "type:"
+check_lock "with a key chosen it asks the key, which unlocks" "unlocks" open key "type:"
+check_lock "a key PAM refuses stays locked" "stays locked" shut key "type:"
+check_lock "the fingerprint reader does not run when not chosen" "stays locked" open none "active"
+check_lock "nor before the screen is locked" "stays locked" open fingerprint "type:wrong"
+check_lock "a fingerprint, when chosen, unlocks" "unlocks" open fingerprint "active"
+check_lock "a fingerprint PAM refuses stays locked" "stays locked" shut fingerprint,key "active;type:;type:wrong"
+check_lock "after three runs of wrong fingers the reader stops" "stays locked" open fingerprint \
+    "maxtries;maxtries;maxtries;active"
+check_lock "two such runs do not stop it" "unlocks" open fingerprint "maxtries;maxtries;active"
+log="$(lock_log shut fingerprint active)"
+if grep -q '^fingerprint No fingerprint reader to use$' <<< "${log}"; then
+    ok "a reader that keeps failing at once is left alone"
+else
+    fail "a reader that keeps failing at once is left alone"
+fi
 
 echo
 echo "${PASS} passed, ${FAIL} failed"
