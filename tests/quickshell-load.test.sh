@@ -189,6 +189,50 @@ else
     echo "        got: ${got}"
 fi
 
+echo "update download"
+# Download is pressed twice in About, then another panel is opened before the
+# stand-in niwaniwa-update finishes. It runs once, to its end, and a
+# notification says the update is downloaded.
+mkdir -m 0755 "${WORK}/update"
+printf '#!/bin/sh\necho "$*" >> /tmp/rt/pkexec.log\nsleep 1.5\necho staged 43\n' > "${WORK}/update/pkexec"
+printf '#!/bin/sh\necho "$*" >> /tmp/rt/notified\n' > "${WORK}/update/notify-send"
+chmod 0755 "${WORK}/update/pkexec" "${WORK}/update/notify-send"
+cat > "${WORK}/bar/update-download.qml" <<'QML'
+import QtQuick
+import Quickshell
+import Quickshell.Io
+ShellRoot {
+    FloatingWindow {
+        Loader { id: about; source: "controlcenter/AboutPanel.qml" }
+        Timer {
+            interval: 500
+            running: true
+            onTriggered: {
+                about.item.runUpdate("download");
+                about.item.runUpdate("download");
+                about.source = "controlcenter/SoundPanel.qml";
+            }
+        }
+        Process {
+            id: report
+            command: ["sh", "-c", "sed 's/^/ran /' /tmp/rt/pkexec.log; sed 's/^/notified /' /tmp/rt/notified"]
+            stdout: SplitParser { onRead: line => console.warn("update " + line) }
+        }
+        Timer { interval: 3500; running: true; onTriggered: report.running = true }
+    }
+}
+QML
+log="$(qml_output "${WORK}/bar" update-download.qml -e PATH=/update:/usr/bin:/bin -v "${WORK}/update:/update:ro,Z" \
+    | sed -n 's/.*WARN qml: update //p')"
+expected="ran /usr/libexec/niwaniwa-update download
+notified --app-name=Settings Update downloaded The newer image is used after a restart."
+if [ "${log}" = "${expected}" ]; then
+    ok "a download runs once, goes on in another panel and ends with a notification"
+else
+    fail "a download runs once, goes on in another panel and ends with a notification"
+    printf '        got: %s\n' "${log//$'\n'/$'\n'             }"
+fi
+
 echo "screensaver"
 # Started at once, as a FloatingWindow, like the bar.
 sed -i -e 's/^        PanelWindow {/        FloatingWindow {/' -e '/anchors { top: true; bottom: true/d' \
