@@ -39,6 +39,10 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK}"' EXIT
 # The container's user is not the host's, so it reads the copy as "other".
 chmod 0755 "${WORK}"
+# Stands in for the image's own applet folder. The applets the image installs
+# come from other projects, change with their releases and open layer-shell
+# windows that cannot load here; the checks below use applets of their own.
+mkdir -m 0755 "${WORK}/no-applets"
 
 # Runs qs on one file of a configuration folder for a few seconds and prints
 # its log. $1: folder, $2: file, then further options for podman.
@@ -46,6 +50,7 @@ qml_output() {
     local folder="$1" file="$2"
     shift 2
     podman run --rm --user 1000:1000 --network=none \
+        -v "${WORK}/no-applets:/usr/share/quickshell/bar-applets:ro,Z" \
         -e HOME=/tmp -e XDG_RUNTIME_DIR=/tmp/rt -e QT_QPA_PLATFORM=offscreen -e LANG=C.UTF-8 \
         -e QF="${file}" "$@" -v "${folder}:/q:ro,Z" "${IMAGE}" \
         bash -c 'mkdir -m700 -p /tmp/rt; timeout 6 qs --no-color -p "/q/${QF}"' 2>&1
