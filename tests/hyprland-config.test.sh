@@ -7,8 +7,9 @@
 # Usage:
 #   ./tests/hyprland-config.test.sh [image]
 #
-# The image defaults to localhost/niwaniwa:latest; without podman or that
-# image the test is skipped. /usr/share/niwaniwa is mounted read-only from
+# The image is the argument, else TEST_IMAGE (scripts/test.sh sets it), else
+# localhost/niwaniwa:latest; without podman or that image the test is
+# skipped. /usr/share/niwaniwa is mounted read-only from
 # this checkout and HOME is a temporary directory, so nothing of the host's
 # is read. HOME is mounted at /tmp/home: in the image /home leads into /var,
 # which is empty until a machine boots, and crun on the GitHub runner cannot
@@ -18,7 +19,7 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-IMAGE="${1:-localhost/niwaniwa:latest}"
+IMAGE="${1:-${TEST_IMAGE:-localhost/niwaniwa:latest}}"
 
 PASS=0
 FAIL=0

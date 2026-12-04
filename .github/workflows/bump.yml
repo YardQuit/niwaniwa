@@ -118,12 +118,7 @@ jobs:
       # reads the session's configuration, QuickShell loads the shell.
       - name: Tests
         if: steps.bump.outputs.moved == 'true'
-        run: |
-          set -euo pipefail
-          for suite in tests/*.test.sh; do
-            echo "=== ${suite} ==="
-            "${suite}"
-          done
+        run: ./scripts/test.sh localhost/niwaniwa:latest
 
       # If the branch moved during the build, the commit goes on top of it.
       # A conflict means another change to packages/sources came first; the

@@ -687,7 +687,8 @@ rides the newest, so it can never be pruned away. Change
 | `scripts/packages-key.sh` | Prints the tag of the packages image for this checkout. |
 | `scripts/packages-image.sh` | Pulls the packages image for this checkout, or builds it (and publishes it with `--push`). |
 | `scripts/build-disk.sh` | Builds an ISO or VM disk locally. |
-| `tests/` | Tests for the scripts, the README and the QuickShell windows. Need no network or root; `quickshell-load.test.sh` uses a built image and is skipped without one. |
+| `scripts/test.sh` | Runs every test, as CI does; given an image, runs the image tests against it. |
+| `tests/` | Tests for the scripts, the README, the session and the QuickShell windows. Need no network or root; `hyprland-config` and `quickshell-load` use a built image and are skipped without one. |
 | `.github/workflows/build.yml` | Builds and publishes the container image, and prunes old versions. |
 | `.github/workflows/build-disk.yml` | Builds the installer ISO on demand. |
 | `.github/workflows/bump.yml` | Nightly: moves the source pins to new releases, builds and tests, and pushes the move when everything passes. |
@@ -889,7 +890,8 @@ install time.
 ## Checks
 
 ```bash
-for t in tests/*.test.sh; do "${t}"; done
+./scripts/test.sh                            # image tests skip without localhost/niwaniwa:latest
+./scripts/test.sh localhost/niwaniwa:latest  # image tests against this image
 shellcheck --severity=warning --exclude=SC1090 \
     build_files/build.sh scripts/*.sh tests/*.sh
 ```
@@ -900,10 +902,26 @@ shellcheck --severity=warning --exclude=SC1090 \
 | `tests/build-disk-guard.test.sh` | The `disk.toml` placeholder-password guard. |
 | `tests/readme-toc.test.sh` | That this README's table of contents still matches its headings. |
 | `tests/build-sh-blocks.test.sh` | That every `# ----` block in `build.sh` is formed, closes, is switched wholly on or wholly off, and still parses once uncommented. |
+| `tests/build-sh-token.test.sh` | That `build.sh`'s trace never prints the GitHub token. |
+| `tests/bump-sources.test.sh` | `bump-sources.sh` against fixed release data. |
+| `tests/packages-sources.test.sh` | That `packages/sources` is complete and well formed. |
+| `tests/packages-key.test.sh` | The packages image's tag from `packages-key.sh`. |
+| `tests/keybindings.test.sh` | `niwaniwa-keys` and the keys `niwaniwa.lua` binds. |
+| `tests/session-start.test.sh` | The order in which the session starts its programs. |
+| `tests/niwaniwa-theme.test.sh` | `niwaniwa-settings` and `niwaniwa-theme`. |
+| `tests/niwaniwa-idle.test.sh` | `niwaniwa-idle` and the hypridle configuration it writes. |
+| `tests/niwaniwa-lock.test.sh` | `niwaniwa-lock`'s guard against a second lock screen. |
+| `tests/niwaniwa-admin.test.sh` | `niwaniwa-admin` and `niwaniwa-auth-quick`. |
+| `tests/niwaniwa-update.test.sh` | `niwaniwa-update`, against a stand-in bootc. |
+| `tests/hyprland-config.test.sh` | The Hyprland configurations, with Hyprland's own check, in a built image. |
+| `tests/quickshell-load.test.sh` | Every QuickShell window loads in a built image without QML errors; the lock and login checks against test PAM services. |
 
 `.github/workflows/checks.yml` runs all of them on every push and pull request,
 along with a parse of every YAML and TOML file in the repository. It needs no
-registry and no signing key, so unlike the image build it never skips.
+registry and no signing key, so unlike the image build it never skips. It
+builds no image, so the two image tests skip there; `build.yml` runs every
+suite against the image it built before it pushes anything, and the bump
+workflow does the same before it commits new pins.
 
 `.github/workflows/base-check.yml` asks a different question, weekly and on
 demand: can each base the `Containerfile` offers still install what `build.sh`
@@ -964,10 +982,10 @@ and deleting them is a reasonable first thing to do in a new project:
 rm -rf tests/
 ```
 
-That is the whole operation. `checks.yml` discovers the suites rather than
-naming them, so with the directory gone it reports "nothing to run" and stays
-green; the ShellCheck step drops them from its file list the same way. No
-workflow edit, no red build.
+That is the whole operation. `scripts/test.sh` discovers the suites rather
+than naming them, so with the directory gone it reports "nothing to run" and
+stays green; the ShellCheck step drops them from its file list the same way.
+No workflow edit, no red build.
 
 GitHub copies the entire default branch when a repository is created from a
 template - there is no `.templateignore` and no way to hold a directory back -

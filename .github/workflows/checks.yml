@@ -48,20 +48,10 @@ jobs:
       # scripts, which a project built from it runs but does not edit, so
       # deleting the directory is a perfectly reasonable first thing to do -
       # see "Removing the tests" in README.md. Adding a suite needs no edit
-      # here either.
+      # here either. scripts/test.sh runs them, as the image build and the
+      # bump do with their image.
       - name: Tests
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          suites=(tests/*.test.sh)
-          if [ "${#suites[@]}" -eq 0 ]; then
-            echo "No tests/ directory in this repository - nothing to run."
-            exit 0
-          fi
-          for suite in "${suites[@]}"; do
-            echo "=== ${suite} ==="
-            "${suite}"
-          done
+        run: ./scripts/test.sh
 
       # ShellCheck is preinstalled on the GitHub runner images; the fallback is
       # for self-hosted runners that do not carry it.

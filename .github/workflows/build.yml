@@ -317,6 +317,16 @@ jobs:
             } >> "${GITHUB_STEP_SUMMARY}"
           fi
 
+      # The tests that need an image (Hyprland reads the session's
+      # configuration, QuickShell loads the shell) run against this one before
+      # anything is pushed, so a build that boots into a broken desktop is
+      # never published. The daily build takes our own projects' newest
+      # releases and Fedora's newest packages, which no earlier check has seen.
+      - name: Test image
+        env:
+          TEST_IMAGE_NAME: ${{ steps.build.outputs.image_name }}
+        run: ./scripts/test.sh "localhost/${TEST_IMAGE_NAME}:latest"
+
       # Everything below only runs for real builds of the repository's default
       # branch, so pull requests can never publish or sign an image.
       #

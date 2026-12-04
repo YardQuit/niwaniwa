@@ -9,9 +9,10 @@
 # Usage:
 #   ./tests/quickshell-load.test.sh [image]
 #
-# The image defaults to localhost/niwaniwa:latest. Without podman or that
-# image the test is skipped, so it passes in CI, where no image is built
-# before the checks run. The configuration is mounted read-only from this
+# The image is the argument, else TEST_IMAGE (scripts/test.sh sets it), else
+# localhost/niwaniwa:latest. Without podman or that image the test is
+# skipped, as in the Checks workflow, which builds no image; the image
+# build runs it against the image it built. The configuration is mounted read-only from this
 # checkout; the bar and the login screen are checked from a copy in a
 # temporary directory, as a FloatingWindow, because a PanelWindow needs a
 # real compositor. D-Bus,
@@ -23,7 +24,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CONFIG="${ROOT}/build_files/sysfiles/etc/xdg/quickshell/niwaniwa"
-IMAGE="${1:-localhost/niwaniwa:latest}"
+IMAGE="${1:-${TEST_IMAGE:-localhost/niwaniwa:latest}}"
 
 PASS=0
 FAIL=0
