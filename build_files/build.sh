@@ -364,12 +364,13 @@ fi
 ## up; the call then fails with 403. CI therefore passes the workflow's own
 ## token as the build secret github_token (see the Containerfile). curl reads
 ## it from a header file in /tmp, a tmpfs during the build, so it is neither
-## on a command line nor in the image. A local build has no secret and asks
-## without one.
+## on a command line nor in the image. cat copies the token into that file,
+## so set -x never prints it as part of a command. A local build has no
+## secret and asks without one.
 
 GITHUB_API_AUTH=()
 if [ -s /run/secrets/github_token ]; then
-    printf 'Authorization: Bearer %s\n' "$(cat /run/secrets/github_token)" > /tmp/github-api-auth
+    { printf 'Authorization: Bearer '; cat /run/secrets/github_token; } > /tmp/github-api-auth
     GITHUB_API_AUTH=(-H @/tmp/github-api-auth)
 fi
 
