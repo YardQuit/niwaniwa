@@ -122,6 +122,13 @@ jobs:
           # that build.yml ran on your default branch and its push step was not
           # skipped.
           #
+          # Root's container storage starts empty. Runner images since
+          # 20261129 carry a podman database there that records no storage
+          # driver, and every "sudo podman" then stops with "database graph
+          # driver "" does not match our graph driver "overlay"". Nothing of
+          # ours is in it yet, so it goes.
+          sudo rm -rf /var/lib/containers/storage
+
           # Under sudo, like the pull below, so the credentials land in root's
           # auth file where that pull can actually see them.
           sudo podman login ghcr.io \
