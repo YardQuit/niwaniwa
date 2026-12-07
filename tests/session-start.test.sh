@@ -32,17 +32,16 @@ COMMANDS="$(sed -n '/hl.on("hyprland.start"/,/^end)/p' "${CONFIG}" \
 
 IMPORT='dbus-update-activation-environment --systemd --all && '
 
-for unit in xdg-desktop-autostart.target; do
-    line="$(grep -F "${unit}" <<< "${COMMANDS}")"
-    if [ -z "${line}" ]; then
-        fail "${unit} is started with the session"
-    elif [[ "${line}" == *"${IMPORT}"*"systemctl --user start"*"${unit}"* ]]; then
-        ok "${unit} starts after the environment is imported"
-    else
-        fail "${unit} starts after the environment is imported"
-        echo "        ${line}"
-    fi
-done
+unit=xdg-desktop-autostart.target
+line="$(grep -F "${unit}" <<< "${COMMANDS}")"
+if [ -z "${line}" ]; then
+    fail "${unit} is started with the session"
+elif [[ "${line}" == *"${IMPORT}"*"systemctl --user start"*"${unit}"* ]]; then
+    ok "${unit} starts after the environment is imported"
+else
+    fail "${unit} starts after the environment is imported"
+    echo "        ${line}"
+fi
 
 ## The shell answers polkit's requests; a second agent would fail to
 ## register, or take the requests from it.
