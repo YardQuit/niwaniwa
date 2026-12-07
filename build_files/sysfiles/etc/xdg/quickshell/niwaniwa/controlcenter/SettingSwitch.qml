@@ -2,6 +2,7 @@
 
 import QtQuick
 import QtQuick.Controls.Basic
+import "../tui"
 import ".."
 
 Switch {
