@@ -226,7 +226,7 @@ QuickShell like the bar and in the same colours. Its panels:
 | --- | --- |
 | Appearance | The theme and whether applications are dark or light, the wallpaper among the theme's backgrounds and your pictures in `~/Pictures/Wallpapers`, and the fonts: the system's (the shell, Settings, the launcher and, once chosen, GTK applications), the top bar's and the terminals', each a family and a size. |
 | Windows | Whether the keys go to the window under the pointer or the one last clicked, the gaps between windows and at the screen's edges (none by default), the border's width, rounded corners and their radius, shadow and blur, and whether windows animate and for how long. |
-| Top bar | Which items the bar shows, on which side and in what order: workspaces, layout, window title, tray, network, Bluetooth, volume, battery, clock, power menu and each installed applet. |
+| Top bar | Which items the bar shows, on which side, in what order and at what text size: workspaces, layout, window title, tray, network, Bluetooth, volume, battery, clock, power menu and each installed applet. An item left at "bar" takes the bar's font size from Appearance; icons are drawn a little larger than text of the same size. |
 | Displays | Where the screens stand, dragged in a map of them that snaps to their edges, and each screen's resolution, scale, orientation (turned and flipped) and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. |
 | Sound | Output and input devices, their volume and mute, and each playing application's volume. |
 | Power | The battery, the power mode (performance, balanced, power saver), when the screensaver starts, the screen turns off and the computer suspends, separately on AC and on battery, and when the password is asked for: as the screensaver ends, as the screen turns off, or never. |
@@ -441,7 +441,7 @@ The widget gets two properties when it is created, if it declares them:
 
 | Property | What it is |
 | --- | --- |
-| `theme` | Colours, font and sizes: `background`, `surface`, `foreground`, `muted`, `accent`, `urgent`, `line` (frames and rules), `font`, `fontSize`, `fontSizeSmall`, `fontSizeHeading`, `fontSizeTitle`, `barFont`, `barFontSize` (the bar's own font) and `barHeight`. |
+| `theme` | Colours, font and sizes: `background`, `surface`, `foreground`, `muted`, `accent`, `urgent`, `line` (frames and rules), `font`, `fontSize`, `fontSizeSmall`, `fontSizeHeading`, `fontSizeTitle`, `barFont`, `barFontSize` (the applet's text size: the bar's, or the one Settings > Top bar gives it) and `barHeight` (the bar's height). |
 | `barWindow` | The bar's window, to anchor the applet's popup to. |
 
 The widget sizes itself with `implicitWidth` and `implicitHeight`, staying

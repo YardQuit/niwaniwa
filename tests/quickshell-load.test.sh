@@ -30,6 +30,9 @@ PASS=0
 FAIL=0
 ok()   { echo "  ok    $1"; PASS=$((PASS + 1)); }
 fail() { echo "  FAIL  $1"; FAIL=$((FAIL + 1)); }
+check() {  # $1: description, $2: expected, $3: actual
+    if [ "$2" = "$3" ]; then ok "$1"; else fail "$1 (expected '$2', got '$3')"; fi
+}
 
 if ! command -v podman >/dev/null || ! podman image exists "${IMAGE}" 2>/dev/null; then
     echo "skipped: no podman or no image ${IMAGE}"
@@ -109,11 +112,11 @@ import QtQuick
 Item {
     property var theme
     property var barWindow
-    Component.onCompleted: console.warn("demo applet: " + theme.barHeight)
+    Component.onCompleted: console.warn("demo applet: " + theme.barHeight + " " + theme.barFontSize + " " + theme.accent)
 }
 QML
 log="$(qml_output "${WORK}/bar" shell.qml -v "${WORK}/applets:/tmp/.local/share/quickshell/bar-applets:ro,Z")"
-if grep -q 'demo applet: [0-9]' <<< "${log}"; then
+if grep -q 'demo applet: 30 13 #' <<< "${log}"; then
     ok "an applet in the account's folder is loaded and given the theme"
 else
     fail "an applet in the account's folder is loaded and given the theme"
@@ -160,6 +163,37 @@ check_sides "the account's order and hidden items; unnamed parts go to their sid
 check_sides "an applet named nowhere comes first on the right" \
     "workspaces,layout | title | applet:demo,tray,network,bluetooth,volume,battery,clock,notifications,power" \
     -v "${WORK}/applets:/tmp/.local/share/quickshell/bar-applets:ro,Z"
+
+echo "bar sizes"
+# The applet is given its own size, out-of-range sizes are ignored, and the
+# bar grows to fit the largest: 20 px * 2.3.
+mkdir -m 0755 "${WORK}/sized"
+printf 'bar_sizes=applet:demo=20,clock=40,tray=9\n' > "${WORK}/sized/settings"
+chmod 0644 "${WORK}/sized/settings"
+cat > "${WORK}/bar/sizes.qml" <<'QML'
+import QtQuick
+import Quickshell
+ShellRoot {
+    Timer {
+        interval: 1000
+        repeat: true
+        running: true
+        onTriggered: console.warn("sizes " + ["applet:demo", "clock", "tray", "title"].map(BarLayout.size).join(" ")
+                                  + " height " + BarLayout.barHeight)
+    }
+}
+QML
+got="$(qml_output "${WORK}/bar" sizes.qml -v "${WORK}/sized:/tmp/.config/niwaniwa:ro,Z" \
+    | sed -n 's/.*WARN qml: sizes //p' | tail -n 1)"
+check "an item's own size, the bar's for the rest" "20 13 9 13 height 46" "${got}"
+log="$(qml_output "${WORK}/bar" shell.qml -v "${WORK}/sized:/tmp/.config/niwaniwa:ro,Z" \
+    -v "${WORK}/applets:/tmp/.local/share/quickshell/bar-applets:ro,Z")"
+if grep -q 'demo applet: 46 20 #' <<< "${log}"; then
+    ok "an applet's theme carries its own size and the bar's height"
+else
+    fail "an applet's theme carries its own size and the bar's height"
+    grep 'demo applet' <<< "${log}" | sed 's/^/        /'
+fi
 
 echo "displays arrangement"
 # Three screens from a stand-in hyprctl: a laptop at 125 %, a 4K screen at

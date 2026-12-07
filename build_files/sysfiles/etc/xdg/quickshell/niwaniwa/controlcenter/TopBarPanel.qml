@@ -1,8 +1,9 @@
-// Top bar: which items the bar shows, on which side and in what order. Each
-// side is a group listing its items in order; an item's switch shows or
-// hides it, its list moves it to another side, and [↑] and [↓] move it
-// along. Saved as the bar_* settings (see BarLayout.qml), which the bar
-// follows at once.
+// Top bar: which items the bar shows, on which side, in what order and at
+// what text size. Each side is a group listing its items in order; an item's
+// switch shows or hides it, its list moves it to another side, [↑] and [↓]
+// move it along, and its size box gives it a text size of its own ("bar" is
+// the bar's, set under Appearance). Saved as the bar_* settings (see
+// BarLayout.qml), which the bar follows at once.
 
 import QtQuick
 import QtQuick.Layouts
@@ -95,6 +96,15 @@ Panel {
                                 const list = sides[sideGroup.modelData];
                                 list.splice(item.index + 1, 0, list.splice(item.index, 1)[0]);
                             })
+                        }
+                        // 7, below the smallest size, stands for the bar's.
+                        SpinBox {
+                            from: 7
+                            to: 32
+                            value: BarLayout.sizes[item.modelData] ?? 7
+                            textFromValue: v => v < 8 ? "bar" : v + " px"
+                            valueFromText: t => parseInt(t) || 7
+                            onValueModified: BarLayout.saveSize(item.modelData, value)
                         }
                     }
                 }

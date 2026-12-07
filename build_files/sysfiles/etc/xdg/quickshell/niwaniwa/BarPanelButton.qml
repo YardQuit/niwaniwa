@@ -19,6 +19,8 @@ Text {
     required property var barScreen
     // The icon's colour while not hovered or open.
     property color tint: Theme.foreground
+    // The item's text size in pixels; the icon is drawn 2 larger.
+    property int size: Theme.barFontSize
 
     signal rightClicked
     // +1 for a wheel step up, -1 down.
@@ -28,7 +30,7 @@ Text {
     property real rightEdge: 0
 
     font.family: Theme.barFont
-    font.pixelSize: Theme.barFontSize + 2
+    font.pixelSize: size + 2
     verticalAlignment: Text.AlignVCenter
     color: open || area.containsMouse ? Theme.accent : tint
 

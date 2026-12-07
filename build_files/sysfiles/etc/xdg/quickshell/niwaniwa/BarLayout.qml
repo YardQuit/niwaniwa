@@ -1,8 +1,9 @@
 // What the top bar shows, on which side and in what order, for the bar and
 // for the Top bar panel of Settings.
 //
-// Four settings hold it: bar_left, bar_center and bar_right list item ids in
-// order, and bar_hidden lists the items turned off. An item is a built-in
+// Five settings hold it: bar_left, bar_center and bar_right list item ids in
+// order, bar_hidden lists the items turned off, and bar_sizes gives an item
+// its own text size, as "id=px,id=px"; one not named there takes the bar's. An item is a built-in
 // part (below) or an installed applet, "applet:<id>". An applet named in no
 // list, such as one just installed, comes first on the right; a built-in
 // part named in none goes to the end of its usual side.
@@ -62,6 +63,22 @@ Singleton {
     readonly property var known: parts.map(p => p.id).concat(Object.keys(applets).sort().map(a => "applet:" + a))
     readonly property var hidden: list("bar_hidden")
 
+    // Item id to its own text size in pixels, for the items that have one.
+    readonly property var sizes: {
+        const result = {};
+        for (const entry of list("bar_sizes")) {
+            const at = entry.lastIndexOf("=");
+            const px = parseInt(entry.slice(at + 1));
+            if (at > 0 && px >= 8 && px <= 32)
+                result[entry.slice(0, at)] = px;
+        }
+        return result;
+    }
+    // The bar's height: Theme.barHeight, or taller for an item given a
+    // larger size than the bar's.
+    readonly property int barHeight: Math.max(Theme.barHeight,
+                                              Math.round(Math.max(...Object.values(sizes), 0) * 2.3))
+
     // Each side's items in order, the hidden ones included:
     // { left: [...], center: [...], right: [...] }.
     readonly property var sides: {
@@ -94,6 +111,21 @@ Singleton {
     function name(id) {
         const part = parts.find(p => p.id === id);
         return part ? part.name : id.replace(/^applet:/, "");
+    }
+
+    // An item's text size in pixels: its own, else the bar's.
+    function size(id) {
+        return sizes[id] ?? Theme.barFontSize;
+    }
+
+    // Gives an item its own text size, or the bar's again for 0.
+    function saveSize(id, px) {
+        const result = Object.assign({}, sizes);
+        if (px >= 8 && px <= 32)
+            result[id] = px;
+        else
+            delete result[id];
+        Settings.save({ bar_sizes: Object.keys(result).sort().map(k => k + "=" + result[k]).join(",") });
     }
 
     // The folder of an applet item, or "" when it is not installed.

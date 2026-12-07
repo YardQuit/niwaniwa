@@ -7,6 +7,10 @@
 // Network, Bluetooth, volume and battery are icons, like Omarchy's, each
 // opening its Settings panel under it. The focused workspace is reversed,
 // and the time is bold and a little larger.
+//
+// Each item may have its own text size (Settings > Top bar): a part takes it
+// as its "size" property, an applet as its theme's barFontSize. Icons are
+// drawn a little larger than the text beside them.
 
 import QtQuick
 import QtQuick.Layouts
@@ -24,17 +28,20 @@ PanelWindow {
     id: bar
 
     anchors { top: true; left: true; right: true }
-    implicitHeight: Theme.barHeight
+    implicitHeight: BarLayout.barHeight
     color: Theme.background
 
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(screen)
 
     // Plain text: window titles and network names come from outside.
     component Label: Text {
+        // The text size in pixels.
+        property int size: Theme.barFontSize
+
         textFormat: Text.PlainText
         color: Theme.foreground
         font.family: Theme.barFont
-        font.pixelSize: Theme.barFontSize
+        font.pixelSize: size
         verticalAlignment: Text.AlignVCenter
     }
 
@@ -56,12 +63,15 @@ PanelWindow {
                 required property string modelData
                 readonly property bool applet: modelData.startsWith("applet:")
 
+                readonly property int size: BarLayout.size(modelData)
+                readonly property BarItemTheme itemTheme: BarItemTheme { size: slot.size }
+
                 // An applet is given its two properties as it is created,
                 // once the window is known.
                 function loadApplet() {
                     const folder = BarLayout.appletFolder(modelData);
                     if (folder !== "")
-                        setSource(folder + "/BarWidget.qml", { theme: Theme, barWindow: row.window });
+                        setSource(folder + "/BarWidget.qml", { theme: itemTheme, barWindow: row.window });
                 }
 
                 Layout.alignment: Qt.AlignVCenter
@@ -71,6 +81,7 @@ PanelWindow {
                 sourceComponent: applet ? null : row.parts?.[modelData] ?? null
 
                 Component.onCompleted: if (applet) Qt.callLater(loadApplet)
+                onLoaded: if (!applet) item.size = Qt.binding(() => slot.size)
                 onStatusChanged: if (status === Loader.Error) console.warn("Bar applet not loaded: " + modelData)
             }
         }
@@ -127,6 +138,9 @@ PanelWindow {
         id: workspaces
 
         Row {
+            id: workspaceRow
+            property int size: Theme.barFontSize
+
             Repeater {
                 model: Hyprland.workspaces
 
@@ -136,13 +150,14 @@ PanelWindow {
 
                     visible: modelData.id > 0 && modelData.monitor === bar.monitor
                     implicitWidth: number.implicitWidth + 14
-                    implicitHeight: Theme.barHeight - 8
+                    implicitHeight: BarLayout.barHeight - 8
                     color: modelData.focused ? Theme.accent : "transparent"
 
                     Label {
                         id: number
                         anchors.centerIn: parent
                         text: workspace.modelData.id
+                        size: workspaceRow.size
                         font.bold: workspace.modelData.focused || workspace.modelData.urgent
                         color: workspace.modelData.focused ? Theme.background
                             : workspace.modelData.urgent ? Theme.urgent
@@ -188,6 +203,9 @@ PanelWindow {
         id: tray
 
         Row {
+            id: trayRow
+            property int size: Theme.barFontSize
+
             spacing: 8
 
             Repeater {
@@ -197,7 +215,7 @@ PanelWindow {
                     id: trayIcon
                     required property SystemTrayItem modelData
 
-                    implicitSize: 16
+                    implicitSize: trayRow.size + 3
                     source: modelData.icon
 
                     MouseArea {
@@ -312,6 +330,9 @@ PanelWindow {
         id: clock
 
         Row {
+            id: clockRow
+            property int size: Theme.barFontSize
+
             spacing: 8
 
             SystemClock { id: time; precision: SystemClock.Minutes }
@@ -319,13 +340,14 @@ PanelWindow {
             Label {
                 anchors.baseline: hours.baseline
                 text: Qt.formatDateTime(time.date, "ddd d MMM")
+                size: clockRow.size
                 color: Theme.muted
             }
             Label {
                 id: hours
                 text: Qt.formatDateTime(time.date, "HH:mm")
                 font.bold: true
-                font.pixelSize: Theme.barFontSize + 2
+                size: clockRow.size + 2
             }
         }
     }
@@ -361,7 +383,7 @@ PanelWindow {
             readonly property bool awake: Settings.values.stay_awake === "true"
 
             text: (awake ? "\u{f0176} " : "") + "⏻"
-            font.pixelSize: Theme.barFontSize + 2
+            font.pixelSize: size + 2
             color: open || area.containsMouse ? Theme.accent : Theme.muted
 
             MouseArea {
@@ -402,7 +424,7 @@ PanelWindow {
                                 id: entry
                                 required property var modelData
                                 width: 200
-                                height: Theme.barHeight
+                                height: BarLayout.barHeight
                                 color: entryArea.containsMouse ? Theme.accent : "transparent"
 
                                 Label {
