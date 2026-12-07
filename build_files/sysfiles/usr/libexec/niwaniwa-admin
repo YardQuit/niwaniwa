@@ -24,14 +24,17 @@
 #       all (always with a key only), and whether passwords are taken
 #       besides keys for everyone else. Written to
 #       /etc/ssh/sshd_config.d/10-niwaniwa.conf and checked with sshd -t; a
-#       file sshd rejects is not kept.
+#       file sshd rejects is not kept. The choices are copied to
+#       /etc/niwaniwa/ssh for Settings to show, since Fedora keeps
+#       sshd_config.d readable by root only.
 #
 # Only niwaniwa's own files are written: /etc/niwaniwa/auth, which holds the
 # choices, /etc/pam.d/niwaniwa-auth-<service>, which the service's PAM file
 # includes before its password line (build.sh adds that line),
 # /etc/pam.d/niwaniwa-auth-lock-fingerprint for the lock screen's fingerprint
 # reader, which runs beside its password field,
-# /etc/ssh/sshd_config.d/10-niwaniwa.conf for the ssh server's choices,
+# /etc/ssh/sshd_config.d/10-niwaniwa.conf for the ssh server's choices and
+# /etc/niwaniwa/ssh, the same choices where a session can read them,
 # and /etc/niwaniwa/u2f_keys, the registered security keys, kept where only
 # root can change them so that nothing in a session can add a key of its
 # own. Every argument is checked before anything is written.
@@ -47,6 +50,7 @@ if [ "$(id -u)" != 0 ]; then
     ROOT="${NIWANIWA_ADMIN_ROOT:?run through pkexec}"
 fi
 STATE="${ROOT}/etc/niwaniwa/auth"
+SSH_STATE="${ROOT}/etc/niwaniwa/ssh"
 KEYS="${ROOT}/etc/niwaniwa/u2f_keys"
 PAM_DIR="${ROOT}/etc/pam.d"
 ## The origin both pamu2fcfg and pam_u2f use, fixed so that renaming the
@@ -184,6 +188,7 @@ case "${1:-}" in
             die "sshd does not accept these settings"
         fi
         rm -rf "${hostkey}" "${SSHD_CONF}.old"
+        printf '%s\n' "root=$3" "passwords=$4" | write_file "${SSH_STATE}" 0644
         ## firewall-cmd fails when firewalld is off; there is then nothing to open.
         if [ "$2" = on ]; then
             "${SYSTEMCTL}" enable --now sshd.service

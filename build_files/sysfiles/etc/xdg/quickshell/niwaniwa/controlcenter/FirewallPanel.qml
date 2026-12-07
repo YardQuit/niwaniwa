@@ -133,9 +133,9 @@ Panel {
             "echo \"state: $(firewall-cmd --state 2>&1)\"",
             "echo \"logdenied: $(firewall-cmd --get-log-denied 2>/dev/null)\"",
             "echo \"sshd: $(systemctl is-active sshd.service 2>/dev/null)\"",
-            "c=/etc/ssh/sshd_config.d/10-niwaniwa.conf",
-            "echo \"sshroot: $(sed -n 's/^PermitRootLogin //p' $c 2>/dev/null)\"",
-            "echo \"sshpasswords: $(sed -n 's/^PasswordAuthentication //p' $c 2>/dev/null)\"",
+            // niwaniwa-admin's copy: sshd_config.d itself is root's alone.
+            "echo \"sshroot: $(sed -n 's/^root=//p' /etc/niwaniwa/ssh 2>/dev/null)\"",
+            "echo \"sshpasswords: $(sed -n 's/^passwords=//p' /etc/niwaniwa/ssh 2>/dev/null)\"",
             "echo \"sshkeys: $(grep -cE '^(ssh-|ecdsa-|sk-)' ~/.ssh/authorized_keys 2>/dev/null || echo 0)\"",
             "zone=$(firewall-cmd --get-default-zone) || exit 0",
             "echo \"zone: $zone\"",
@@ -163,7 +163,7 @@ Panel {
                 panel.logDenied = f.logdenied ?? "off";
                 panel.sshOn = f.sshd === "active";
                 // Without niwaniwa's file, Fedora's defaults: root with a key, passwords taken.
-                panel.sshRoot = (f.sshroot || "prohibit-password") !== "no";
+                panel.sshRoot = (f.sshroot || "yes") === "yes";
                 panel.sshPasswords = (f.sshpasswords || "yes") === "yes";
                 panel.sshKeys = parseInt(f.sshkeys) || 0;
                 panel.zone = f.zone ?? "";

@@ -114,7 +114,10 @@ printf '#!/bin/sh\n[ "$1" = -t ] && ! grep -q broken "%s"\n' "${WORK}/etc/ssh/ss
 chmod +x "${WORK}/firewall-cmd" "${WORK}/sshd"
 export NIWANIWA_ADMIN_FIREWALL_CMD="${WORK}/firewall-cmd" NIWANIWA_ADMIN_SSHD="${WORK}/sshd"
 SSHD_CONF="${WORK}/etc/ssh/sshd_config.d/10-niwaniwa.conf"
+SSH_STATE="${WORK}/etc/niwaniwa/ssh"
 "${ADMIN}" ssh on no no
+check "the choices are kept where a session can read them" "root=no|passwords=no" \
+    "$(paste -sd '|' "${SSH_STATE}" 2>/dev/null)"
 check "keys only, no root" "PermitRootLogin no|PasswordAuthentication no|KbdInteractiveAuthentication no|PubkeyAuthentication yes" \
     "$(grep -v '^#' "${SSHD_CONF}" | paste -sd '|')"
 check "on enables and starts sshd and reloads it" "enable --now sshd.service|try-reload-or-restart sshd.service" \
@@ -134,14 +137,15 @@ check "off takes ssh out of the firewall" "--remove-service=ssh|--permanent --re
 echo broken >> "${SSHD_CONF}"
 before="$(cat "${SSHD_CONF}")"
 printf '#!/bin/sh\nexit 1\n' > "${WORK}/sshd"
-refused "a configuration sshd rejects is not kept" ssh on no no
+refused "a configuration sshd rejects is not kept" ssh on yes yes
 check "the old configuration stays" "${before}" "$(cat "${SSHD_CONF}")"
+check "and so do the choices Settings shows" "root=no|passwords=no" "$(paste -sd '|' "${SSH_STATE}")"
 refused "anything but yes or no is refused" ssh on maybe no
 refused "a missing choice is refused" ssh on no
 
 echo "files"
 check "files are readable by all, written by their owner" "644" "$(stat -c %a "${WORK}/etc/niwaniwa/u2f_keys")"
-check "the sshd settings too, so Settings can show them" "644" "$(stat -c %a "${SSHD_CONF}")"
+check "the ssh choices too, so Settings can show them" "644" "$(stat -c %a "${SSH_STATE}")"
 
 echo
 echo "${PASS} passed, ${FAIL} failed"
