@@ -64,7 +64,7 @@ qml_output() {
 # Prints only the QML errors of qml_output, with the same arguments.
 qml_errors() {
     qml_output "$@" |
-        grep -E 'ERROR|Could not open|TypeError|ReferenceError|is not a type|unavailable|Cannot assign|not loaded|will not function' |
+        grep -E 'ERROR|Could not open|TypeError|ReferenceError|is not a type|unavailable|Cannot assign|not loaded|will not function|cannot read' |
         grep -vE 'Could not find an available backend|pipewire|greetd'
 }
 
@@ -85,6 +85,25 @@ panels="$(grep -oE '\{ id: "[a-z]+"' "${CONFIG}/control-center.qml" | cut -d'"' 
 for panel in ${panels}; do
     check_clean "${panel}" "${CONFIG}" control-center.qml -e NIWANIWA_SETTINGS_PANEL="${panel}"
 done
+
+# Without PipeWire pactl lists no sound cards; a stand-in lists two, so the
+# Sound panel's cards are read and shown.
+mkdir -m 0755 "${WORK}/fake-pactl"
+cat > "${WORK}/fake-pactl/pactl" <<'SH'
+#!/bin/sh
+cat <<'JSON'
+[{"name":"alsa_card.pci-0000_00_1f.3","properties":{"device.description":"Built-in Audio"},
+  "active_profile":"output:analog-stereo",
+  "profiles":{"off":{"description":"Off","available":true},
+              "output:analog-stereo":{"description":"Analog Stereo Output","available":true},
+              "output:hdmi-stereo":{"description":"Digital Stereo (HDMI) Output","available":false}}},
+ {"name":"alsa_card.usb-headset","properties":{},"active_profile":"off",
+  "profiles":{"off":{"description":"Off","available":true}}}]
+JSON
+SH
+chmod 0755 "${WORK}/fake-pactl/pactl"
+check_clean "sound, with two sound cards" "${CONFIG}" control-center.qml -e NIWANIWA_SETTINGS_PANEL=sound \
+    -v "${WORK}/fake-pactl:/fake:ro,Z" -e PATH=/fake:/usr/bin:/usr/sbin
 
 echo "bluetooth prompt"
 for kind in confirm display pin passkey authorize service; do

@@ -1,11 +1,14 @@
-// Sound: the output and input devices with their volumes, and the volume of
-// each application playing sound. Everything goes straight to PipeWire.
+// Sound: the output and input devices with their volumes, the volume of
+// each application playing sound, and each sound card's profile, Off among
+// them. Everything goes straight to PipeWire; WirePlumber remembers a card's
+// profile.
 
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import "../tui"
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 import ".."
 
@@ -17,6 +20,13 @@ Panel {
     readonly property var outputs: nodes.filter(n => n.isSink && !n.isStream)
     readonly property var inputs: nodes.filter(n => !n.isSink && !n.isStream)
     readonly property var streams: nodes.filter(n => n.isStream && n.isSink === false)
+
+    // { name, label, active, profiles: [{ name, label }] } for each sound
+    // card, from pactl.
+    property var cards: []
+    // Plugging in a card, or a profile switched, adds or removes devices.
+    readonly property int deviceCount: outputs.length + inputs.length
+    onDeviceCountChanged: cardList.running = true
 
     function label(node) {
         return node.description || node.nickname || node.name;
@@ -121,6 +131,70 @@ Panel {
                     Label {
                         Layout.preferredWidth: 48
                         text: Math.round(stream.modelData.audio.volume * 100) + " %"
+                    }
+                }
+            }
+        }
+    }
+
+    Process {
+        id: cardList
+        running: true
+        command: ["pactl", "-f", "json", "list", "cards"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                // Nothing at all: PipeWire is not running, so there are no cards.
+                if (text.trim() === "") {
+                    panel.cards = [];
+                    return;
+                }
+                try {
+                    panel.cards = JSON.parse(text).map(card => ({
+                        name: card.name,
+                        label: card.properties["device.description"] || card.name,
+                        active: card.active_profile,
+                        // A profile whose device is unplugged is left out,
+                        // unless it is the one in use.
+                        profiles: Object.entries(card.profiles)
+                            .filter(([name, profile]) => profile.available || name === card.active_profile)
+                            .map(([name, profile]) => ({ name: name, label: profile.description || name })),
+                    }));
+                } catch (e) {
+                    console.warn("Sound: cannot read pactl's list of cards: " + e);
+                    panel.cards = [];
+                }
+            }
+        }
+    }
+
+    Command {
+        id: setProfile
+        onDone: cardList.running = true
+    }
+
+    Group {
+        title: "Sound cards"
+        description: setProfile.error !== "" ? setProfile.error
+            : "What each card is used for. Off turns a card off, so its devices leave the lists above."
+        visible: panel.cards.length > 0
+
+        Repeater {
+            model: panel.cards
+
+            Option {
+                id: card
+                required property var modelData
+                label: modelData.label
+                ComboBox {
+                    implicitWidth: 320
+                    enabled: !setProfile.busy
+                    model: card.modelData.profiles.map(p => p.label)
+                    currentIndex: card.modelData.profiles.findIndex(p => p.name === card.modelData.active)
+                    onActivated: i => {
+                        setProfile.run(["pactl", "set-card-profile", card.modelData.name,
+                            card.modelData.profiles[i].name]);
+                        currentIndex = Qt.binding(() =>
+                            card.modelData.profiles.findIndex(p => p.name === card.modelData.active));
                     }
                 }
             }
