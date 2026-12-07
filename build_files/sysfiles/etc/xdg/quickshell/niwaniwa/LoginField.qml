@@ -61,6 +61,7 @@ Rectangle {
             visible: input.text === ""
             leftPadding: cell.advanceWidth + 2
             text: field.placeholder
+            textFormat: Text.PlainText
             color: Theme.muted
             font: input.font
         }

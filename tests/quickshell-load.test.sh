@@ -119,6 +119,15 @@ else
     fail "an applet in the account's folder is loaded and given the theme"
 fi
 
+echo "polkit prompt"
+# Without polkitd the agent never has a request, so the copy opens the
+# window at once, as a FloatingWindow, with no request in it.
+sed -e 's/^        active: agent.isActive/        active: true/' \
+    -e 's/^        PanelWindow {/        FloatingWindow {/' \
+    -e '/anchors { top: true; bottom: true/d; /exclusionMode:/d; /WlrLayershell/d; /^            screen:/d' \
+    "${CONFIG}/PolkitPrompt.qml" > "${WORK}/bar/PolkitPrompt.qml"
+check_clean "the password prompt loads" "${WORK}/bar" polkit.qml
+
 echo "bar arrangement"
 # BarLayout prints what each side shows, from an account's settings, every
 # second; the last line counts, once the files have been read.

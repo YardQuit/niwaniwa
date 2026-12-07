@@ -14,6 +14,7 @@ B.ItemDelegate {
 
     contentItem: Text {
         text: control.text
+        textFormat: Text.PlainText
         font: control.font
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter

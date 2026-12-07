@@ -315,15 +315,16 @@ end)
 -- (the Bluetooth pairing agent, the VM clipboard agent)
 -- run as systemd user services once the environment is imported; entries
 -- meant only for other desktops are skipped by their OnlyShowIn lines.
--- The polkit agent, which asks for the password when Settings or anything
--- else needs an administrator, starts in the same command: its unit skips
--- itself when WAYLAND_DISPLAY has not been imported yet, and each exec_cmd
--- runs in parallel with the others.
+-- They start in the same command as the import, since each exec_cmd runs
+-- in parallel with the others. The polkit agent, which asks for the password
+-- when Settings or anything else needs an administrator, is polkit.qml in a
+-- QuickShell process of its own, always the image's copy.
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd --all"
-        .. " && systemctl --user start xdg-desktop-autostart.target hyprpolkitagent.service")
+        .. " && systemctl --user start xdg-desktop-autostart.target")
     hl.exec_cmd("niwaniwa-theme apply")
     hl.exec_cmd("niwaniwa-vm-display")
     hl.exec_cmd("niwaniwa-idle")
     hl.exec_cmd("qs -c niwaniwa")
+    hl.exec_cmd("qs -p /etc/xdg/quickshell/niwaniwa/polkit.qml")
 end)
