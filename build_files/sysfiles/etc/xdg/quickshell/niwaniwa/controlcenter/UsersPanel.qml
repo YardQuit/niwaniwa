@@ -51,14 +51,13 @@ Panel {
         }
     }
 
-    Process {
+    Command {
         id: change
-        onExited: panel.load()
+        onDone: panel.load()
     }
 
     function set(method, value) {
-        change.command = busctl(["org.freedesktop.Accounts.User", method, "s", value]);
-        change.running = true;
+        change.run(busctl(["org.freedesktop.Accounts.User", method, "s", value]));
     }
 
     FileDialog {
@@ -71,8 +70,9 @@ Panel {
 
     Group {
         title: panel.userName
-        description: panel.account.AccountType === 1 ? "Administrator: may install software and change the system."
-                                                    : "Standard account."
+        description: change.error !== "" ? change.error
+            : panel.account.AccountType === 1 ? "Administrator: may install software and change the system."
+                                              : "Standard account."
 
         Option {
             label: "Picture"

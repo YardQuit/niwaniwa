@@ -4,7 +4,8 @@
 # on Qt's offscreen platform, and fails on QML errors: every Settings panel,
 # the Bluetooth pairing prompt, the bar, the login screen and the lock
 # screen, whose password, key and fingerprint checks are run against PAM
-# services of the test's own.
+# services of the test's own. It also runs commands through Settings' Command
+# and checks their order and failure text.
 #
 # Usage:
 #   ./tests/quickshell-load.test.sh [image]
@@ -464,6 +465,47 @@ if grep -q '^fingerprint No fingerprint reader to use$' <<< "${log}"; then
 else
     fail "a reader that keeps failing at once is left alone"
 fi
+
+echo "settings commands"
+# Three commands asked for at once all run, in order, with Qt's controls
+# imported as the panels have them. Failures read as sentences: a polkit
+# refusal with no password agent, and a program's own message without its
+# prefix.
+cat > "${WORK}/bar/command.qml" <<'QML'
+import QtQuick
+import QtQuick.Controls.Basic
+import Quickshell
+import "controlcenter"
+ShellRoot {
+    property var log: []
+    Command {
+        id: command
+        onDone: ok => {
+            log = [...log, (ok ? "ok" : "failed: " + error)];
+            if (!busy) {
+                for (const line of log)
+                    console.warn("command " + line);
+                Qt.quit();
+            }
+        }
+    }
+    Component.onCompleted: {
+        command.run(["true"]);
+        command.run(["sh", "-c", "echo \"$1\" >&2; exit 127", "sh",
+            "Error executing command as another user: No authentication agent found."]);
+        command.run(["sh", "-c", "echo 'niwaniwa-admin: no such zone' >&2; exit 1"]);
+    }
+}
+QML
+no_agent="No password agent is running, so the administrator's password could not be asked for."
+no_agent+=" Log out and in again to start it."
+got="$(qml_output "${WORK}/bar" command.qml | sed -n 's/.*WARN qml: command //p')"
+check "queued commands all run, in order" 3 "$(printf '%s\n' "${got}" | grep -c .)"
+check "the first succeeds" "ok" "$(printf '%s\n' "${got}" | sed -n 1p)"
+check "no password agent is named as such" \
+    "failed: ${no_agent}" \
+    "$(printf '%s\n' "${got}" | sed -n 2p)"
+check "a program's message loses its prefix" "failed: no such zone" "$(printf '%s\n' "${got}" | sed -n 3p)"
 
 echo
 echo "${PASS} passed, ${FAIL} failed"

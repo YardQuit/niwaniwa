@@ -54,11 +54,6 @@ Panel {
         list.running = true;
     }
 
-    function run(command) {
-        change.command = command;
-        change.running = true;
-    }
-
     function startRecording(name) {
         recording = name;
         recorder.forceActiveFocus();
@@ -120,9 +115,9 @@ Panel {
         }
     }
 
-    Process {
+    Command {
         id: change
-        onExited: panel.refresh()
+        onDone: panel.refresh()
     }
 
     Timer {
@@ -150,8 +145,13 @@ Panel {
             parts.push(panel.keyName(event));
             const name = panel.recording;
             panel.stopRecording();
-            panel.run(["niwaniwa-keys", "set", name, parts.join(" + ")]);
+            change.run(["niwaniwa-keys", "set", name, parts.join(" + ")]);
         }
+    }
+
+    Group {
+        visible: change.error !== ""
+        description: change.error
     }
 
     Repeater {
@@ -190,14 +190,14 @@ Panel {
                             enabled: row.modelData.keys !== row.modelData.defaultKeys
                             ToolTip.visible: hovered
                             ToolTip.text: "Back to " + (row.modelData.defaultKeys || "none")
-                            onClicked: panel.run(["niwaniwa-keys", "reset", row.modelData.name])
+                            onClicked: change.run(["niwaniwa-keys", "reset", row.modelData.name])
                         }
                         Button {
                             text: "none"
                             enabled: row.modelData.keys !== ""
                             ToolTip.visible: hovered
                             ToolTip.text: "No keys"
-                            onClicked: panel.run(["niwaniwa-keys", "set", row.modelData.name, ""])
+                            onClicked: change.run(["niwaniwa-keys", "set", row.modelData.name, ""])
                         }
                     }
                 }

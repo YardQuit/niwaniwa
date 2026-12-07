@@ -54,9 +54,9 @@ Panel {
         }
     }
 
-    Process {
+    Command {
         id: fingerDelete
-        onExited: panel.listFingers()
+        onDone: panel.listFingers()
     }
 
     // fprintd-enroll prints one result line per touch.
@@ -136,29 +136,29 @@ Panel {
                     return;
                 }
                 panel.keyMessage = "";
-                adminRun.command = ["pkexec", panel.admin, "key-add", credential];
-                adminRun.running = true;
+                adminRun.run(["pkexec", panel.admin, "key-add", credential]);
             }
         }
     }
 
-    Process {
+    Command {
         id: adminRun
-        stderr: StdioCollector {
-            onStreamFinished: if (text.trim() !== "") panel.keyMessage = text.trim().replace(/^niwaniwa-admin: /, "")
+        onDone: ok => {
+            if (!ok)
+                panel.keyMessage = adminRun.error;
         }
     }
 
     function setChoice(service, method, on) {
         const now = choices[service] === "none" ? [] : choices[service].split(",");
         const next = on ? [...new Set([...now, method])] : now.filter(m => m !== method);
-        adminRun.command = ["pkexec", admin, "auth", service, next.length === 0 ? "none" : next.join(",")];
-        adminRun.running = true;
+        adminRun.run(["pkexec", admin, "auth", service, next.length === 0 ? "none" : next.join(",")]);
     }
 
     Group {
         title: "Fingerprints"
-        description: panel.hasReader ? "" : "No fingerprint reader found."
+        description: fingerDelete.error !== "" ? fingerDelete.error
+            : panel.hasReader ? "" : "No fingerprint reader found."
 
         Repeater {
             model: panel.enrolled
@@ -169,10 +169,8 @@ Panel {
                 label: panel.fingerLabel(modelData)
                 Button {
                     text: "Delete"
-                    onClicked: {
-                        fingerDelete.command = ["fprintd-delete", panel.user, "-f", finger.modelData];
-                        fingerDelete.running = true;
-                    }
+                    enabled: !fingerDelete.busy
+                    onClicked: fingerDelete.run(["fprintd-delete", panel.user, "-f", finger.modelData])
                 }
             }
         }
@@ -219,10 +217,8 @@ Panel {
                 label: "Key " + (index + 1)
                 Button {
                     text: "Remove"
-                    onClicked: {
-                        adminRun.command = ["pkexec", panel.admin, "key-remove", String(key.index + 1)];
-                        adminRun.running = true;
-                    }
+                    enabled: !adminRun.busy
+                    onClicked: adminRun.run(["pkexec", panel.admin, "key-remove", String(key.index + 1)])
                 }
             }
         }
@@ -232,7 +228,7 @@ Panel {
             description: panel.keyMessage !== "" ? panel.keyMessage : "Plug the key in first. Asks for an administrator's password."
             Button {
                 text: "Add"
-                enabled: !register.running && !adminRun.running && panel.keys.length < 10
+                enabled: !register.running && !adminRun.busy && panel.keys.length < 10
                 onClicked: register.running = true
             }
         }
@@ -259,7 +255,7 @@ Panel {
                     spacing: 16
                     CheckBox {
                         text: "Fingerprint"
-                        enabled: !adminRun.running
+                        enabled: !adminRun.busy
                         checked: place.methods.split(",").includes("fingerprint")
                         // Shows the saved choice again until the file changes.
                         onClicked: {
@@ -269,7 +265,7 @@ Panel {
                     }
                     CheckBox {
                         text: "Security key"
-                        enabled: !adminRun.running
+                        enabled: !adminRun.busy
                         checked: place.methods.split(",").includes("key")
                         // Shows the saved choice again until the file changes.
                         onClicked: {

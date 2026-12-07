@@ -116,8 +116,7 @@ Panel {
 
     function setZone(zone) {
         message = "";
-        change.command = ["firewall-cmd", "--set-default-zone", zone];
-        change.running = true;
+        change.run(["firewall-cmd", "--set-default-zone", zone]);
     }
 
     function load() {
@@ -177,15 +176,14 @@ Panel {
     }
 
     // Runs a firewall-cmd change now and permanently, then reads again.
-    Process {
+    Command {
         id: change
-        stderr: StdioCollector {
-            onStreamFinished: panel.message = text.trim()
-        }
         // A custom rule's field empties only once firewalld took the rule.
-        onExited: exitCode => {
-            if (exitCode === 0 && customRule.text.trim() === panel.pendingCustom)
+        onDone: ok => {
+            if (ok && customRule.text.trim() === panel.pendingCustom)
                 customRule.text = "";
+            else if (!ok)
+                panel.message = change.error;
             panel.pendingCustom = "";
             panel.load();
         }
@@ -193,25 +191,24 @@ Panel {
 
     function apply(args) {
         message = "";
-        change.command = ["sh", "-c", "firewall-cmd \"$@\" && firewall-cmd --permanent \"$@\"", "sh", ...args];
-        change.running = true;
+        change.run(["sh", "-c", "firewall-cmd \"$@\" && firewall-cmd --permanent \"$@\"", "sh", ...args]);
     }
 
     // Sets the ssh server through niwaniwa-admin: on, root login, passwords.
     function setSsh(on, root, passwords) {
         message = "";
-        power.command = ["pkexec", "/usr/libexec/niwaniwa-admin", "ssh", on ? "on" : "off",
-                         root ? "yes" : "no", passwords ? "yes" : "no"];
-        power.running = true;
+        power.run(["pkexec", "/usr/libexec/niwaniwa-admin", "ssh", on ? "on" : "off",
+                   root ? "yes" : "no", passwords ? "yes" : "no"]);
     }
 
     // Switches firewalld on or off, now and at boot.
-    Process {
+    Command {
         id: power
-        stderr: StdioCollector {
-            onStreamFinished: if (text.trim() !== "") panel.message = text.trim().replace(/^niwaniwa-admin: /, "")
+        onDone: ok => {
+            if (!ok)
+                panel.message = power.error;
+            panel.load();
         }
-        onExited: panel.load()
     }
 
     Group {
@@ -232,11 +229,10 @@ Panel {
                 }
                 Switch {
                     checked: panel.running
-                    enabled: !power.running && !state.running
+                    enabled: !power.busy && !state.running
                     onToggled: {
                         panel.message = "";
-                        power.command = ["pkexec", "/usr/libexec/niwaniwa-admin", "firewall", checked ? "on" : "off"];
-                        power.running = true;
+                        power.run(["pkexec", "/usr/libexec/niwaniwa-admin", "firewall", checked ? "on" : "off"]);
                         checked = Qt.binding(() => panel.running);
                     }
                 }
@@ -250,8 +246,7 @@ Panel {
         logDenied: panel.logDenied
         onLogDeniedChosen: value => {
             panel.message = "";
-            change.command = ["firewall-cmd", "--set-log-denied=" + value];
-            change.running = true;
+            change.run(["firewall-cmd", "--set-log-denied=" + value]);
         }
     }
 
@@ -270,7 +265,7 @@ Panel {
                 description: (panel.zoneHelp[modelData.zone] ?? "") + " (zone " + modelData.zone + ")"
                 RadioButton {
                     checked: panel.zone === profile.modelData.zone
-                    enabled: !change.running
+                    enabled: !change.busy
                     onClicked: panel.setZone(profile.modelData.zone)
                 }
             }
@@ -284,7 +279,7 @@ Panel {
                 implicitWidth: 200
                 model: ["None of these"].concat(panel.otherZones)
                 currentIndex: panel.otherZones.indexOf(panel.zone) + 1
-                enabled: !change.running
+                enabled: !change.busy
                 onActivated: i => { if (i > 0) panel.setZone(panel.otherZones[i - 1]); }
             }
         }
@@ -305,7 +300,7 @@ Panel {
                 description: "Service"
                 Button {
                     text: "Remove"
-                    enabled: !change.running
+                    enabled: !change.busy
                     onClicked: panel.apply(["--zone", panel.zone, "--remove-service", service.modelData])
                 }
             }
@@ -321,7 +316,7 @@ Panel {
                 description: "Port"
                 Button {
                     text: "Remove"
-                    enabled: !change.running
+                    enabled: !change.busy
                     onClicked: panel.apply(["--zone", panel.zone, "--remove-port", port.modelData])
                 }
             }
@@ -339,7 +334,7 @@ Panel {
                 }
                 Button {
                     text: "Add"
-                    enabled: !change.running && newService.currentIndex >= 0
+                    enabled: !change.busy && newService.currentIndex >= 0
                     onClicked: panel.apply(["--zone", panel.zone, "--add-service", newService.choices[newService.currentIndex]])
                 }
             }
@@ -358,7 +353,7 @@ Panel {
                 }
                 Button {
                     text: "Add"
-                    enabled: !change.running && newPort.acceptableInput
+                    enabled: !change.busy && newPort.acceptableInput
                     onClicked: {
                         panel.apply(["--zone", panel.zone, "--add-port", newPort.text]);
                         newPort.text = "";
@@ -383,7 +378,7 @@ Panel {
                 description: modelData
                 Button {
                     text: "Remove"
-                    enabled: !change.running
+                    enabled: !change.busy
                     onClicked: panel.apply(["--zone", panel.zone, "--remove-rich-rule", rule.modelData])
                 }
             }
@@ -436,7 +431,7 @@ Panel {
                 Button {
                     text: "Add"
                     // A rule for everything from anywhere would undo the zone.
-                    enabled: !change.running && ruleAddress.acceptableInput
+                    enabled: !change.busy && ruleAddress.acceptableInput
                         && (ruleKind.currentIndex !== 0 || ruleAddress.text !== "")
                         && (ruleKind.currentIndex !== 1 || ruleService.currentIndex >= 0)
                         && (ruleKind.currentIndex !== 2 || rulePort.acceptableInput)
@@ -465,7 +460,7 @@ Panel {
             description: "Runs the ssh server and lets ssh in through the firewall."
             Switch {
                 checked: panel.sshOn
-                enabled: !power.running
+                enabled: !power.busy
                 onToggled: {
                     panel.setSsh(checked, panel.sshRoot, panel.sshPasswords);
                     checked = Qt.binding(() => panel.sshOn);
@@ -477,7 +472,7 @@ Panel {
             description: "With a key only, never a password."
             Switch {
                 checked: panel.sshRoot
-                enabled: !power.running
+                enabled: !power.busy
                 onToggled: {
                     panel.setSsh(panel.sshOn, checked, panel.sshPasswords);
                     checked = Qt.binding(() => panel.sshRoot);
@@ -490,7 +485,7 @@ Panel {
             Switch {
                 checked: !panel.sshPasswords
                 // Turning it on with no key would shut this account out over ssh.
-                enabled: !power.running && (panel.sshKeys > 0 || !checked)
+                enabled: !power.busy && (panel.sshKeys > 0 || !checked)
                 onToggled: {
                     panel.setSsh(panel.sshOn, panel.sshRoot, !checked);
                     checked = Qt.binding(() => !panel.sshPasswords);
@@ -514,7 +509,7 @@ Panel {
                 description: modelData
                 Button {
                     text: "Remove"
-                    enabled: !change.running
+                    enabled: !change.busy
                     onClicked: panel.apply(["--zone", panel.zone, "--remove-rich-rule", custom.modelData])
                 }
             }
@@ -535,7 +530,7 @@ Panel {
                 Button {
                     id: addCustom
                     text: "Add"
-                    enabled: !change.running && customRule.acceptableInput
+                    enabled: !change.busy && customRule.acceptableInput
                     onClicked: {
                         panel.pendingCustom = customRule.text.trim();
                         panel.apply(["--zone", panel.zone, "--add-rich-rule", panel.pendingCustom]);

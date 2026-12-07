@@ -85,9 +85,9 @@ Panel {
         Updater.run(verb);
     }
 
-    Process {
+    Command {
         id: rename
-        onExited: panel.load()
+        onDone: panel.load()
     }
 
     function image(deployment) {
@@ -98,6 +98,8 @@ Panel {
     }
 
     Group {
+        description: rename.error
+
         Option {
             label: "Computer name"
             description: "How the computer is known on the network. Asks for an administrator's password."
@@ -111,11 +113,8 @@ Panel {
                 }
                 Button {
                     text: "Rename"
-                    enabled: hostname.acceptableInput && hostname.text !== (panel.facts.hostname ?? "")
-                    onClicked: {
-                        rename.command = ["hostnamectl", "set-hostname", hostname.text];
-                        rename.running = true;
-                    }
+                    enabled: !rename.busy && hostname.acceptableInput && hostname.text !== (panel.facts.hostname ?? "")
+                    onClicked: rename.run(["hostnamectl", "set-hostname", hostname.text])
                 }
             }
         }

@@ -49,14 +49,15 @@ Panel {
         }
     }
 
-    Process {
-        id: run
-        onExited: panel.refresh()
+    Command {
+        id: themeCommand
+        onDone: panel.refresh()
     }
 
     Group {
         title: "Theme"
-        description: "Colours for the bar, windows and GTK applications, and the wallpaper."
+        description: themeCommand.error !== "" ? themeCommand.error
+            : "Colours for the bar, windows and GTK applications, and the wallpaper."
 
         Flow {
             Layout.fillWidth: true
@@ -71,10 +72,7 @@ Panel {
                     text: modelData.name
                     checkable: true
                     checked: modelData.current
-                    onClicked: {
-                        run.command = ["niwaniwa-theme", modelData.name];
-                        run.running = true;
-                    }
+                    onClicked: themeCommand.run(["niwaniwa-theme", modelData.name])
                 }
             }
         }
@@ -94,7 +92,8 @@ Panel {
 
     Group {
         title: "Wallpaper"
-        description: "The theme's backgrounds, and your own pictures in ~/Pictures/Wallpapers."
+        description: themeCommand.error !== "" ? themeCommand.error
+            : "The theme's backgrounds, and your own pictures in ~/Pictures/Wallpapers."
 
         GridLayout {
             Layout.fillWidth: true
@@ -127,11 +126,8 @@ Panel {
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            run.command = ["sh", "-c", "niwaniwa-settings set wallpaper \"$1\" && niwaniwa-theme apply",
-                                "sh", tile.modelData];
-                            run.running = true;
-                        }
+                        onClicked: themeCommand.run(["sh", "-c",
+                            "niwaniwa-settings set wallpaper \"$1\" && niwaniwa-theme apply", "sh", tile.modelData])
                     }
                 }
             }

@@ -33,6 +33,17 @@ Panel {
     property string previousText: ""
     property bool previousExisted: false
     property int countdown: 0
+    // Whether the write in progress is one to confirm, so the countdown
+    // starts when it has succeeded.
+    property bool confirming: false
+
+    // Writes monitors.lua with text, and when confirm is set asks whether to
+    // keep the result.
+    function writeFile(text, confirm) {
+        confirming = confirm;
+        write.run(["sh", "-c", "mkdir -p \"$(dirname \"$1\")\"; if [ -n \"$2\" ]; then printf '%s' \"$2\" > \"$1\"; "
+            + "else rm -f \"$1\"; fi; hyprctl reload >/dev/null", "sh", panel.file, text]);
+    }
 
     function load() {
         monitors.running = true;
@@ -135,9 +146,7 @@ Panel {
     function apply() {
         previousExisted = saved.loaded;
         previousText = saved.loaded ? saved.text() : "";
-        write.text = rules();
-        write.running = true;
-        countdown = 15;
+        writeFile(rules(), true);
     }
 
     function keep() {
@@ -147,8 +156,7 @@ Panel {
 
     function revert() {
         countdown = 0;
-        write.text = previousExisted ? previousText : "";
-        write.running = true;
+        writeFile(previousExisted ? previousText : "", false);
     }
 
     Component.onCompleted: load()
@@ -179,12 +187,14 @@ Panel {
 
     // Writes monitors.lua (or removes it when the text is empty, which brings
     // back Hyprland's own choice) and reloads Hyprland.
-    Process {
+    Command {
         id: write
-        property string text
-        command: ["sh", "-c", "mkdir -p \"$(dirname \"$1\")\"; if [ -n \"$2\" ]; then printf '%s' \"$2\" > \"$1\"; "
-            + "else rm -f \"$1\"; fi; hyprctl reload >/dev/null", "sh", panel.file, write.text]
-        onExited: if (panel.countdown === 0) panel.load()
+        onDone: ok => {
+            if (ok && panel.confirming)
+                panel.countdown = 15;
+            else if (panel.countdown === 0)
+                panel.load();
+        }
     }
 
     Timer {
@@ -196,6 +206,12 @@ Panel {
             if (panel.countdown === 0)
                 panel.revert();
         }
+    }
+
+    Group {
+        visible: write.error !== ""
+        title: "The settings were not saved"
+        description: write.error
     }
 
     Group {
@@ -376,20 +392,18 @@ Panel {
         Button {
             text: "Apply"
             highlighted: true
-            enabled: panel.countdown === 0
+            enabled: panel.countdown === 0 && !write.busy
             onClicked: panel.apply()
         }
         Button {
             text: "Use automatic settings"
-            enabled: panel.countdown === 0 && saved.loaded
+            enabled: panel.countdown === 0 && !write.busy && saved.loaded
             ToolTip.visible: hovered
             ToolTip.text: "Forget the screens set here and let Hyprland choose."
             onClicked: {
                 panel.previousExisted = saved.loaded;
                 panel.previousText = saved.loaded ? saved.text() : "";
-                write.text = "";
-                write.running = true;
-                panel.countdown = 15;
+                panel.writeFile("", true);
             }
         }
     }
