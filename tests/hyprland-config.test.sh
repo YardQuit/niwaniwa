@@ -85,6 +85,26 @@ verify "with an account's settings, keybindings and monitors.lua" hypr/niwaniwa.
 printf 'repeat_rate=fast\npointer_acceleration=maybe\n' > "${WORK}/home/.config/niwaniwa/settings"
 verify "settings that are not numbers or true/false fall back to the defaults" hypr/niwaniwa.lua
 
+## Every program the session starts is in the image. The commands are
+## chained with &&, so one missing program also stops everything after it,
+## and nothing says so: a missing dbus-update-activation-environment once
+## left the session without a polkit agent and without autostart entries.
+programs="$(sed -n '/hl.on("hyprland.start"/,/^end)/p' "${ROOT}/build_files/sysfiles/usr/share/niwaniwa/hypr/niwaniwa.lua" \
+    | sed -z 's/"\n *\.\. "//g' | grep -o 'hl.exec_cmd("[^"]*")' | sed 's/^hl.exec_cmd("//; s/")$//' \
+    | sed 's/&&\|||\|;\||/\n/g' | awk 'NF { print $1 }' | sort -u)"
+if [ -z "${programs}" ]; then
+    fail "the session's programs are found in niwaniwa.lua"
+else
+    missing="$(podman run --rm --network=none "${IMAGE}" \
+        bash -c 'for p in "$@"; do command -v "$p" >/dev/null || echo "$p"; done' bash ${programs})"
+    if [ -z "${missing}" ]; then
+        ok "every program the session starts is installed"
+    else
+        fail "every program the session starts is installed"
+        sed 's/^/        missing: /' <<< "${missing}"
+    fi
+fi
+
 echo
 echo "${PASS} passed, ${FAIL} failed"
 [ "${FAIL}" -eq 0 ]

@@ -914,7 +914,7 @@ shellcheck --severity=warning --exclude=SC1090 \
 | `tests/niwaniwa-admin.test.sh` | `niwaniwa-admin` and `niwaniwa-auth-quick`. |
 | `tests/niwaniwa-update.test.sh` | `niwaniwa-update`, against a stand-in bootc. |
 | `tests/tui-controls.test.sh` | That every QuickShell file using Qt's controls imports the shell's own text-drawn ones after them. |
-| `tests/hyprland-config.test.sh` | The Hyprland configurations, with Hyprland's own check, in a built image. |
+| `tests/hyprland-config.test.sh` | The Hyprland configurations, with Hyprland's own check, and that every program the session starts is installed, in a built image. |
 | `tests/quickshell-load.test.sh` | Every QuickShell window loads in a built image without QML errors; the lock and login checks against test PAM services. |
 
 `.github/workflows/checks.yml` runs all of them on every push and pull request,
