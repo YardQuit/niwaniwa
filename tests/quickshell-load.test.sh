@@ -195,6 +195,72 @@ else
     grep 'demo applet' <<< "${log}" | sed 's/^/        /'
 fi
 
+echo "ssh switches"
+# The Firewall page reads the ssh choices from /etc/niwaniwa/ssh, since
+# sshd_config.d is root's alone. Clicking "Root may log in" off then asks
+# niwaniwa-admin for no root and keeps passwords as the file has them. A
+# stand-in pkexec prints what it was asked on stderr, which the page shows.
+mkdir -m 0755 "${WORK}/ssh" "${WORK}/ssh/stubs"
+printf 'root=yes\npasswords=no\n' > "${WORK}/ssh/state"
+printf '#!/bin/sh\necho "pkexec $*" >&2\nexit 1\n' > "${WORK}/ssh/stubs/pkexec"
+chmod 0644 "${WORK}/ssh/state"
+chmod 0755 "${WORK}/ssh/stubs/pkexec"
+cat > "${WORK}/bar/ssh-root.qml" <<'QML'
+import QtQuick
+import Quickshell
+import "controlcenter"
+ShellRoot {
+    FloatingWindow {
+        FirewallPanel {
+            id: panel
+            // The switch inside the Option labelled "Root may log in".
+            function find(item, label) {
+                for (const child of item.children) {
+                    if (child.label === label)
+                        return child;
+                    const found = find(child, label);
+                    if (found)
+                        return found;
+                }
+                return null;
+            }
+            function switchIn(item) {
+                for (const child of item.children) {
+                    if (child.toggled !== undefined && child.checked !== undefined)
+                        return child;
+                    const found = switchIn(child);
+                    if (found)
+                        return found;
+                }
+                return null;
+            }
+            // The page reads its state with several slow firewall-cmd
+            // calls; it is clicked once it shows keys only.
+            Timer {
+                interval: 200
+                repeat: true
+                running: true
+                onTriggered: {
+                    if (panel.sshPasswords)
+                        return;
+                    running = false;
+                    const sw = panel.switchIn(panel.find(panel, "Root may log in"));
+                    console.warn("root switch " + sw.checked);
+                    sw.toggle();
+                    sw.toggled();
+                }
+            }
+            onMessageChanged: console.warn("asked " + message)
+        }
+    }
+}
+QML
+log="$(qml_output "${WORK}/bar" ssh-root.qml -e PATH=/stubs:/usr/bin:/bin \
+    -v "${WORK}/ssh/stubs:/stubs:ro,Z" -v "${WORK}/ssh/state:/etc/niwaniwa/ssh:ro,Z")"
+check "the root switch shows the saved choice" "true" "$(sed -n 's/.*WARN qml: root switch //p' <<< "${log}" | tail -n 1)"
+check "turning it off asks for no root, keeping keys only" "pkexec /usr/libexec/niwaniwa-admin ssh off no no" \
+    "$(sed -n 's/.*WARN qml: asked //p' <<< "${log}" | tail -n 1)"
+
 echo "displays arrangement"
 # Three screens from a stand-in hyprctl: a laptop at 125 %, a 4K screen at
 # 150 % and a 1080p one turned 90°. Dragging the turned one to just left of
