@@ -9,6 +9,7 @@
 #
 # The choice is kept in ~/.local/state/niwaniwa/workspace-layouts, one
 # "<workspace id> <layout>" per line, which niwaniwa.lua reads at login.
+# The bar's layout item is then told to read the workspace again.
 set -euo pipefail
 
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/niwaniwa/workspace-layouts"
@@ -35,6 +36,8 @@ mkdir -p "$(dirname "${STATE}")"
 touch "${STATE}"
 { grep -v "^${id} " "${STATE}" || true; echo "${id} ${new}"; } > "${STATE}.new"
 mv "${STATE}.new" "${STATE}"
+## Hyprland sends no event for a layout change; the bar is told to look.
+qs -c niwaniwa ipc call workspaces refresh >/dev/null 2>&1 || true
 
 notify-send -a niwaniwa -h string:x-canonical-private-synchronous:workspace-layout \
     "Workspace ${id}" "${label} layout" || true
