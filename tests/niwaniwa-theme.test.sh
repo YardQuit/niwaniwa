@@ -85,6 +85,10 @@ grep -q "gsettings set org.gnome.desktop.interface color-scheme prefer-dark" "${
     && ok "a dark theme asks GTK for dark" || fail "a dark theme asks GTK for dark"
 grep -q "swaybg --image ${NIWANIWA_DATA_DIR}/themes/ao/backgrounds/1-ao-black.png" "${LOG}" \
     && ok "the first wallpaper by name is used" || fail "the first wallpaper by name is used"
+OMARCHY_THEME="${HOME}/.local/state/omarchy/current/theme" SHELL_TOML="${XDG_CONFIG_HOME}/omarchy/shell.toml"
+check "Omarchy's applications find the current theme" "${NIWANIWA_DATA_DIR}/themes/ao" \
+    "$(readlink "${OMARCHY_THEME}")"
+check "and the shell's text size" "base-size = 13" "$(grep base-size "${SHELL_TOML}" 2>/dev/null)"
 
 grep -q "font-name" "${LOG}" && fail "GTK keeps its own font while none is set" \
     || ok "GTK keeps its own font while none is set"
@@ -92,11 +96,21 @@ grep -q "font-name" "${LOG}" && fail "GTK keeps its own font while none is set" 
 niwaniwa-settings set font "Noto Sans" font_size 16
 grep -qF "gsettings set org.gnome.desktop.interface font-name Noto Sans 12" "${LOG}" \
     && ok "a font set reaches GTK, in points" || fail "a font set reaches GTK, in points"
+check "and Omarchy's applications, in pixels" "base-size = 16" "$(grep base-size "${SHELL_TOML}")"
 : > "${LOG}"
 niwaniwa-theme apply
 grep -qF "gsettings set org.gnome.desktop.interface font-name Noto Sans 12" "${LOG}" \
     && ok "applying the theme sets the font too" || fail "applying the theme sets the font too"
 niwaniwa-settings set font "" font_size ""
+niwaniwa-theme ao-light >/dev/null
+check "a theme switch moves the link" "${NIWANIWA_DATA_DIR}/themes/ao-light" "$(readlink "${OMARCHY_THEME}")"
+rm "${OMARCHY_THEME}" && mkdir "${OMARCHY_THEME}"
+printf '[font]\nbase-size = 20\n' > "${SHELL_TOML}"
+niwaniwa-theme ao >/dev/null
+[ -d "${OMARCHY_THEME}" ] && [ ! -L "${OMARCHY_THEME}" ] && [ -z "$(ls -A "${OMARCHY_THEME}")" ] \
+    && ok "Omarchy's own theme folder is left alone" || fail "Omarchy's own theme folder is left alone"
+check "and so is its own shell.toml" "base-size = 20" "$(grep base-size "${SHELL_TOML}")"
+rm -r "${OMARCHY_THEME}" "${SHELL_TOML}"
 
 grep -q "gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark" "${LOG}" \
     && ok "GTK 3 applications get the libadwaita look" || fail "GTK 3 applications get the libadwaita look"

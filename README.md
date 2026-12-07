@@ -91,7 +91,7 @@ that you can delete:
   ignores the lid when the laptop is docked or on mains power, so you can keep
   working on an external screen. On battery, closing the lid still suspends.
 - **A desktop package set** in `build_files/rpm_packages` - kitty, fuzzel (a
-  spare launcher), Nautilus, pavucontrol, Firefox, Chromium, PipeWire, Cascadia Mono
+  spare launcher), pavucontrol, Firefox, Chromium, PipeWire, Cascadia Mono
   NF as the monospace font, icon themes, plus command line tools such as
   `bat`, `btop`, `distrobox`, `fastfetch`, `fzf`, `ripgrep`, `tmux` and
   `zoxide` - all in one flat alphabetical list.
@@ -107,6 +107,13 @@ that you can delete:
   user@host` (or Gliff in the launcher) to see and use another Hyprland
   machine that runs an ssh server; this machine's `gliff-server` answers
   the same way. See [Packages built from source](#packages-built-from-source).
+- **Files.** [Folio](https://github.com/omacom/folio), Omarchy's file
+  manager, built from its release in place of Nautilus: `Super+Shift+F`, or
+  Files in the launcher. It opens folders for other applications and follows
+  the theme: `niwaniwa-theme` links the current theme to
+  `~/.local/state/omarchy/current/theme`, where Omarchy's applications look,
+  and writes the `font_size` setting to `~/.config/omarchy/shell.toml` unless
+  that file is Omarchy's own.
 - **MEGA and Tailscale.** MEGAcmd from MEGA's own signed repository, with
   [megacmd-applet](https://github.com/YardQuit/megacmd-applet)'s core and its
   sync engine started at login (section 5b), and Tailscale from Fedora with
@@ -294,8 +301,8 @@ as one in the image takes its place. `niwaniwa-theme` lists the themes,
 `niwaniwa-theme <name>` switches, and `Super+Ctrl+Shift+Space` moves to the
 next one. Switching sets the bar's colours, the borders, the
 wallpaper (drawn by swaybg) and GTK's dark or light preference, which
-Firefox follows. The desktop applications are GNOME's (Nautilus, pavucontrol,
-the network connection editor), and they get the theme's own colours:
+Firefox follows. The desktop applications are GNOME's (pavucontrol, the
+network connection editor), and they get the theme's own colours:
 `niwaniwa-theme` writes them to `niwaniwa.css` in `~/.config/gtk-4.0` for
 libadwaita and in `~/.config/gtk-3.0` for GTK 3, which draws with adw-gtk3 to
 look the same, and adds one `@import` line at the top of each `gtk.css`; the
@@ -366,7 +373,7 @@ own configuration" above).
 | --- | --- |
 | `Super+Return` | Terminal (kitty) |
 | `Super+Space` | Application launcher |
-| `Super+Shift+F` | Files (Nautilus) |
+| `Super+Shift+F` | Files (Folio) |
 | `Super+Shift+B` or `Super+Shift+Return` | Browser (Firefox) |
 | `Super+Shift+N` | Editor (Tuatara) |
 
@@ -452,7 +459,8 @@ QuickShell bar that passes these two properties.
 ## Packages built from source
 
 Hyprland and QuickShell are not in Fedora, and neither are several libraries
-they need, nor gliff, Omarchy's remote desktop for Hyprland over ssh. The
+they need, nor gliff, Omarchy's remote desktop for Hyprland over ssh, nor
+Folio, its file manager. The
 image builds them itself, in a separate stage of the
 `Containerfile` called `packages-build`, then installs the finished RPMs in section
 3a of `build.sh` and checks that each program starts and that no library is
@@ -512,7 +520,7 @@ without it, as in a local build, the RPMs come from the `packages` stage.
 Nobody edits the versions in `sources` by hand. Each night
 `.github/workflows/bump.yml` runs `scripts/bump-sources.sh` for three groups
 in turn: the Hyprland chain (the hyprwm libraries, Hyprland, its companions
-and glaze), QuickShell with cpptrace, and gliff. The Hyprland chain moves as
+and glaze), QuickShell with cpptrace, and Omarchy's own gliff and Folio. The Hyprland chain moves as
 one, because hyprutils changes its soname often and its pieces are only known
 to work together. For each package in a group the script looks up the newest
 stable GitHub release; when it is newer than the pin, it writes the new

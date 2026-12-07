@@ -13,6 +13,7 @@ cli11-devel
 cmake
 dbus-devel
 file-devel
+fontconfig-devel
 gcc-c++
 glib2-devel
 glslang-devel
@@ -83,3 +84,4 @@ xcb-util-errors-devel
 xcb-util-renderutil-devel
 xcb-util-wm-devel
 xorg-x11-server-Xwayland
+zlib-ng-compat-devel

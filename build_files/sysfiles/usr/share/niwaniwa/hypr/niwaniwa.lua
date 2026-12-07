@@ -10,7 +10,7 @@
 
 local terminal = "kitty"
 local launcher = "qs -c niwaniwa ipc call launcher toggle"
-local files = "nautilus --new-window"
+local files = "folio"
 local browser = "firefox"
 local editor = "tuatara --gui"
 

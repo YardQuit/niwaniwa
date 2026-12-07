@@ -263,6 +263,7 @@ pkg_install /rpms/*.rpm
 ## version without a rebuild here shows up now instead of at the login screen.
 Hyprland --version
 quickshell --version
+folio --help >/dev/null
 mapfile -t BUILT < <(rpm -qp --qf '%{NAME}\n' /rpms/*.rpm)
 MISSING=$(rpm -ql "${BUILT[@]}" \
     | grep -E '^/usr/(bin|lib64|libexec)/' \

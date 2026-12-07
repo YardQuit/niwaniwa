@@ -122,7 +122,7 @@ check "GIT_REVISION names the new release's commit" \
 
 echo "a group with nothing new"
 cp "${WORK}/fixture" "${WORK}/sources"
-out="$(bump gliff "${WORK}/sources")"
+out="$(bump omacom "${WORK}/sources")"
 check "it prints nothing" test -z "${out}"
 check "the file is unchanged" cmp -s "${WORK}/fixture" "${WORK}/sources"
 
@@ -130,7 +130,7 @@ echo "mistakes"
 { cat "${WORK}/fixture"; echo "newthing 1.0 yes https://github.com/a/b/archive/refs/tags/v1.0.tar.gz 0000"; } \
     > "${WORK}/sources"
 cp "${WORK}/sources" "${WORK}/before"
-if bump gliff "${WORK}/sources" > /dev/null 2> "${WORK}/err"; then
+if bump omacom "${WORK}/sources" > /dev/null 2> "${WORK}/err"; then
     fail "a package in no group was accepted"
 else
     check "a package in no group is an error naming it" grep -q "newthing is in no group" "${WORK}/err"
@@ -144,7 +144,7 @@ fi
 
 echo "the repository's packages/sources"
 : > "${WORK}/releases"
-for group in hyprland quickshell gliff; do
+for group in hyprland quickshell omacom; do
     cp "${ROOT}/packages/sources" "${WORK}/sources"
     if out="$(bump "${group}" "${WORK}/sources" 2>&1)" && [ -z "${out}" ]; then
         ok "every ${group} package is in a group and its releases can be looked up"

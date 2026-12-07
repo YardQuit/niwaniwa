@@ -12,7 +12,7 @@
 #               moved together because hyprutils changes its soname often and
 #               the pieces are only known to work as a set
 #   quickshell  cpptrace and QuickShell
-#   gliff       gliff
+#   omacom      gliff and Folio, Omarchy's own programs
 #
 # For each package in the group the newest release on GitHub is looked up
 # ("releases/latest", which leaves out drafts and pre-releases). When it is
@@ -43,14 +43,14 @@ group_of() {  # $1: package name; prints its group, or nothing
             hyprpaper)
             echo hyprland ;;
         cpptrace | quickshell) echo quickshell ;;
-        gliff) echo gliff ;;
+        gliff | folio) echo omacom ;;
     esac
 }
 
 case "${GROUP}" in
-    hyprland | quickshell | gliff) ;;
+    hyprland | quickshell | omacom) ;;
     *)
-        echo "usage: $0 hyprland|quickshell|gliff [<sources-file>]" >&2
+        echo "usage: $0 hyprland|quickshell|omacom [<sources-file>]" >&2
         exit 2
         ;;
 esac

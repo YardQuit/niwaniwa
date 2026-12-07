@@ -354,15 +354,33 @@ LUA
     fi
 }
 
-fonts() {  # gives GTK the "font" setting at "font_size", when one is set
+omarchy_theme() {  # $1: theme folder; links it where Omarchy's own applications look for the current theme
+    ## Folio, the file manager, reads ~/.local/state/omarchy/current/theme
+    ## (under HOME, whatever XDG_STATE_HOME says). A real folder there, left
+    ## by Omarchy itself, is not replaced.
+    local link="${HOME}/.local/state/omarchy/current/theme"
+    [ -L "${link}" ] || [ ! -e "${link}" ] || return 0
+    mkdir -p "$(dirname "${link}")"
+    ln -sfn "$1" "${link}"
+}
+
+fonts() {  # gives GTK, and Omarchy's applications, the "font" setting at "font_size"
     ## The shell takes the font itself (Theme.qml). GTK keeps its own until a
     ## font is chosen. The size is in pixels, as the shell takes it; GTK's is
     ## in points, three quarters of a pixel at 96 dots an inch.
-    local family px
-    family="$(niwaniwa-settings get font)"
-    [ -n "${family}" ] || return 0
+    local family px shell
     px="$(niwaniwa-settings get font_size)"
     [[ ${px} =~ ^[0-9]+$ ]] || px=13
+    ## Folio sizes its text from Omarchy's shell text size, in pixels. The
+    ## file is written only when it is absent or was written here.
+    shell="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.toml"
+    if [ ! -e "${shell}" ] || head -n 1 "${shell}" | grep -q '^# Written by niwaniwa-theme'; then
+        mkdir -p "$(dirname "${shell}")"
+        printf '%s\n' "# Written by niwaniwa-theme from the font_size setting; replaced when it changes." \
+            "[font]" "base-size = ${px}" > "${shell}"
+    fi
+    family="$(niwaniwa-settings get font)"
+    [ -n "${family}" ] || return 0
     gsettings set org.gnome.desktop.interface font-name "${family} $(( (px * 3 + 2) / 4 ))" || true
 }
 
@@ -387,6 +405,7 @@ apply() {  # sets GTK's colours, font and icons, the terminals' colours and the 
     local dir icons wallpaper
     dir="$(current_dir)"
     gtk_mode "${dir}"
+    omarchy_theme "${dir}"
 
     icons="$(head -n 1 "${dir}/icons.theme" 2>/dev/null || true)"
     if [ -n "${icons}" ] && [ -d "/usr/share/icons/${icons}" ]; then

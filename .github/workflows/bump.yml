@@ -36,7 +36,7 @@ jobs:
       # left it, so two moves never race to push.
       max-parallel: 1
       matrix:
-        group: [hyprland, quickshell, gliff]
+        group: [hyprland, quickshell, omacom]
 
     steps:
       - name: Checkout

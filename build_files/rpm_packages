@@ -36,13 +36,13 @@ gnupg2
 google-noto-emoji-fonts
 google-noto-sans-fonts
 grim
+gvfs
 jq
 kitty
 libnotify
 linux-firmware
 mesa-dri-drivers
 mesa-vulkan-drivers
-nautilus
 NetworkManager-tui
 NetworkManager-wifi
 nm-connection-editor
@@ -57,10 +57,13 @@ pipewire-alsa
 pipewire-pulseaudio
 playerctl
 podman-compose
+poppler-utils
 python3-dbus
 python3-gobject-base
 qt6-qt5compat
 qt6-qtimageformats
+qt6-qtmultimedia
+qt6-qtpdf
 qt6-qtsvg
 qt6-qtwayland
 ripgrep
@@ -75,6 +78,7 @@ wireplumber
 wl-clipboard
 xdg-desktop-portal
 xdg-desktop-portal-gtk
+xdg-terminal-exec
 xdg-user-dirs
 xorg-x11-server-Xwayland
 yaru-icon-theme
