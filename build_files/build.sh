@@ -735,6 +735,20 @@ systemctl enable fstrim.timer
 systemctl enable tuned.service
 systemctl enable firewalld.service
 
+## firewalld's polkit policy, as on Fedora Workstation and KDE: reading the
+## configuration needs no password, and an administrator (wheel) at the
+## machine changes it without one. firewalld's install script picks this
+## only for those editions; anything else, fedora-bootc included, gets the
+## server policy, where every firewall-cmd run - each a new process, so the
+## password is not kept - asks for it again, and Settings > Firewall asks
+## over and over just to show the rules. Switching firewalld on or off goes
+## through niwaniwa-admin and still asks.
+
+ln -sf org.fedoraproject.FirewallD1.desktop.policy.choice \
+    /usr/share/polkit-1/actions/org.fedoraproject.FirewallD1.policy
+ln -sf org.fedoraproject.FirewallD1.desktop.rules.choice \
+    /usr/share/polkit-1/rules.d/org.fedoraproject.FirewallD1.rules
+
 ## A working /etc/cron.daily. The chain is: crond runs /etc/cron.d/0hourly, which
 ## runs /etc/cron.hourly/0anacron, which runs anacron, which runs run-parts over
 ## /etc/cron.daily. Leave crond disabled and a script dropped in cron.daily

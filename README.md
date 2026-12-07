@@ -72,7 +72,9 @@ that you can delete:
 - **A working `/etc/cron.daily`.** `cronie-anacron` and `crontabs` are
   installed and `crond` enabled; anacron catches up jobs whose window was
   missed while the machine was off.
-- **`tuned` and `firewalld`** installed and enabled.
+- **`tuned` and `firewalld`** installed and enabled. firewalld's polkit policy
+  is Fedora Workstation's: an administrator at the machine changes the
+  firewall without a password.
 - **Fingerprints and security keys, per service.** `fprintd` and `pam_u2f`
   are installed; Settings > Security enrolls fingers, registers FIDO2/U2F
   keys, and chooses for the login screen, `sudo` and the lock screen
@@ -914,6 +916,7 @@ shellcheck --severity=warning --exclude=SC1090 \
 | `tests/niwaniwa-lock.test.sh` | `niwaniwa-lock`'s guard against a second lock screen. |
 | `tests/niwaniwa-admin.test.sh` | `niwaniwa-admin` and `niwaniwa-auth-quick`. |
 | `tests/niwaniwa-update.test.sh` | `niwaniwa-update`, against a stand-in bootc. |
+| `tests/polkit-policy.test.sh` | That the built image has firewalld's desktop polkit policy, as on Fedora Workstation. |
 | `tests/tui-controls.test.sh` | That every QuickShell file using Qt's controls imports the shell's own text-drawn ones after them. |
 | `tests/hyprland-config.test.sh` | The Hyprland configurations, with Hyprland's own check, and that every program the session starts is installed, in a built image. |
 | `tests/quickshell-load.test.sh` | Every QuickShell window loads in a built image without QML errors; the lock and login checks against test PAM services. |
