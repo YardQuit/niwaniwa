@@ -273,8 +273,10 @@ changes one. The bar follows a change at once.
 | `pointer_acceleration`, `left_handed` | `true`, `false` | |
 | `mouse_natural_scroll`, `touchpad_natural_scroll` | `false`, `true` | |
 | `touchpad_tap_to_click`, `touchpad_disable_while_typing` | `true`, `true` | |
+| `device_<id>_name`, `device_<id>_pointer_speed`, `device_<id>_pointer_acceleration`, `device_<id>_natural_scroll`, `device_<id>_left_handed` | (none) | One mouse or touchpad's own settings: the name is Hyprland's for it (`hyprctl devices`), `<id>` that name with all but `a-z` and `0-9` made `_`. What it leaves out follows the settings above; an empty name turns them off. |
 | `window_gaps_in`, `window_gaps_out` | `0`, `0` | Pixels between windows and around them at the screen's edges. |
 | `window_border`, `window_rounding` | `2`, `0` | The border's width and the corners' radius in pixels; `0` rounding is square. |
+| `window_border_active`, `window_border_inactive` | (empty) | The border's colour for the focused window and the others, `#rrggbb` or `#rrggbbaa`; empty keeps the theme's. |
 | `window_animations`, `window_animation_ms` | `true`, `400` | Whether windows animate, and for how many milliseconds. |
 | `window_blur`, `window_shadow` | `true`, `true` | Blur behind see-through windows; shadows. |
 | `window_focus` | `pointer` | Which window takes the keys: `pointer` for the one under the mouse pointer, `click` for the one last clicked. |

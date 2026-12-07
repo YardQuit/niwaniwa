@@ -140,6 +140,27 @@ hl.config({
     },
 })
 
+-- A mouse or touchpad with settings of its own (Settings > Mouse &
+-- touchpad): device_<id>_name is Hyprland's name for it, <id> being that
+-- name with every character but a-z and 0-9 made "_", and device_<id>_ then
+-- pointer_speed, pointer_acceleration, natural_scroll or left_handed its
+-- own values. What it leaves unset follows the settings above, and an empty
+-- name turns its own settings off.
+for key, name in pairs(settings) do
+    local id = key:match("^device_([%w_]+)_name$")
+    if id and name ~= "" then
+        local own = "device_" .. id .. "_"
+        local acceleration = flag(own .. "pointer_acceleration", nil)
+        hl.device({
+            name = name,
+            sensitivity = number(own .. "pointer_speed", nil),
+            accel_profile = acceleration == nil and nil or (acceleration and "adaptive" or "flat"),
+            natural_scroll = flag(own .. "natural_scroll", nil),
+            left_handed = flag(own .. "left_handed", nil),
+        })
+    end
+end
+
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
 
 -- In a virtual machine the hardware cursor of the virtual graphics card is
@@ -166,6 +187,25 @@ for _, dir in ipairs({ config_home .. "/niwaniwa/themes/" .. theme, data_dir .. 
         break
     end
 end
+
+-- window_border_active and window_border_inactive (Settings > Windows) give
+-- the borders, and a window group's, colours of their own over the theme's:
+-- "#rrggbb", or "#rrggbbaa" with opacity. Empty, or anything else, keeps
+-- the theme's.
+local function border_colour(key)
+    local hex = (settings[key] or ""):match("^#?(%x+)$")
+    if hex and #hex == 6 then
+        return "rgb(" .. hex .. ")"
+    elseif hex and #hex == 8 then
+        return "rgba(" .. hex .. ")"
+    end
+end
+local active_colour = border_colour("window_border_active")
+local inactive_colour = border_colour("window_border_inactive")
+hl.config({
+    general = { col = { active_border = active_colour, inactive_border = inactive_colour } },
+    group = { col = { border_active = active_colour, border_inactive = inactive_colour } },
+})
 
 ------------------------------------------------------------------------------
 -- Workspace layouts: tiling (Hyprland's dwindle) or scrolling, per workspace

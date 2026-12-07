@@ -1,6 +1,7 @@
 // Windows: which window has the focus, the gaps between and around windows,
-// the border and the corners, the animations, blur and shadow. Saved as the window_* settings, which
-// niwaniwa.lua applies as Hyprland reloads.
+// the border's width and colours, the corners, the animations, blur and
+// shadow. Saved as the window_* settings, which niwaniwa.lua applies as
+// Hyprland reloads.
 
 import QtQuick
 import QtQuick.Layouts
@@ -48,8 +49,18 @@ Panel {
 
         Option {
             label: "Border"
-            description: "In the theme's colours; 0 draws none."
+            description: "Its width; 0 draws none."
             SettingSlider { key: "window_border"; from: 0; to: 10; defaultValue: 2; unit: "px" }
+        }
+        Option {
+            label: "Focused window's border"
+            description: "Empty for the theme's colour."
+            SettingColor { key: "window_border_active" }
+        }
+        Option {
+            label: "Other windows' border"
+            description: "Empty for the theme's colour."
+            SettingColor { key: "window_border_inactive" }
         }
         Option {
             label: "Rounded corners"

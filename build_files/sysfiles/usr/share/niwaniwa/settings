@@ -52,11 +52,15 @@ terminal_font_size=
 # whether windows animate and how long that takes in milliseconds, whether a
 # see-through window blurs what is behind it, and whether windows cast a
 # shadow. window_focus is which window takes the keys: "pointer" for the one
-# under the mouse pointer, "click" for the one last clicked. Settings >
-# Windows writes these.
+# under the mouse pointer, "click" for the one last clicked. The border's
+# colours, for the focused window and the others, are the theme's unless
+# window_border_active or window_border_inactive name one: "#rrggbb", or
+# "#rrggbbaa" with opacity. Settings > Windows writes these.
 window_gaps_in=0
 window_gaps_out=0
 window_border=2
+window_border_active=
+window_border_inactive=
 window_rounding=0
 window_animations=true
 window_animation_ms=400
@@ -95,6 +99,13 @@ touchpad_disable_while_typing=true
 # lifts, until a tap ends it.
 touchpad_tap_and_drag=true
 touchpad_drag_lock=false
+# One mouse or touchpad can have its own pointer speed, acceleration, scroll
+# direction and left-handedness: device_<id>_name=<Hyprland's name for it>,
+# then device_<id>_pointer_speed, device_<id>_pointer_acceleration,
+# device_<id>_natural_scroll and device_<id>_left_handed. <id> is the name
+# with every character but a-z and 0-9 made "_" ("hyprctl devices" lists the
+# names). What a device leaves out follows the settings above; an empty name
+# turns its own settings off. Settings > Mouse & touchpad writes these.
 
 # The top bar: the items on each side, in order, and the items turned off,
 # all comma-separated. The items are workspaces, layout, title, tray,

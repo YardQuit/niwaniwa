@@ -64,7 +64,7 @@ case "${1:-}" in
             mv "${USER_FILE}.next" "${USER_FILE}.new"
             case "${key}" in
                 screensaver_*|screen_off_*|suspend_*|lock_on|stay_awake) idle=1 ;;
-                kb_*|repeat_*|pointer_*|mouse_*|touchpad_*|left_handed|window_*) input=1 ;;
+                kb_*|repeat_*|pointer_*|mouse_*|touchpad_*|left_handed|window_*|device_*) input=1 ;;
                 font|font_size) fonts=1 ;;
                 mode) mode=1 ;;
                 terminal_font|terminal_font_size) terminals=1 ;;

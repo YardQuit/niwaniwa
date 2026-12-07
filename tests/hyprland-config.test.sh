@@ -63,12 +63,23 @@ pointer_speed=-0.5
 pointer_acceleration=false
 touchpad_tap_and_drag=false
 touchpad_drag_lock=true
+device_logitech_g502_name=logitech-g502
+device_logitech_g502_pointer_speed=-0.4
+device_logitech_g502_pointer_acceleration=false
+device_logitech_g502_natural_scroll=true
+device_logitech_g502_left_handed=true
+device_elan0412_00_04f3_3240_touchpad_name=elan0412:00-04f3:3240-touchpad
+device_elan0412_00_04f3_3240_touchpad_pointer_speed=0.3
+device_off_mouse_name=
+device_off_mouse_pointer_speed=0.9
 mouse_natural_scroll=true
 left_handed=true
 touchpad_tap_to_click=false
 window_gaps_in=4
 window_gaps_out=8
 window_border=1
+window_border_active=#ff8800
+window_border_inactive=#33445580
 window_rounding=10
 window_animations=false
 window_animation_ms=250
@@ -82,8 +93,9 @@ hl.monitor({ output = "Virtual-1", mode = "preferred", position = "auto", scale 
 LUA
 verify "with an account's settings, keybindings and monitors.lua" hypr/niwaniwa.lua
 
-printf 'repeat_rate=fast\npointer_acceleration=maybe\n' > "${WORK}/home/.config/niwaniwa/settings"
-verify "settings that are not numbers or true/false fall back to the defaults" hypr/niwaniwa.lua
+printf 'repeat_rate=fast\npointer_acceleration=maybe\nwindow_border_active=red\nwindow_border_inactive=#12345\n' \
+    > "${WORK}/home/.config/niwaniwa/settings"
+verify "settings that are not numbers, true/false or colours fall back to the defaults" hypr/niwaniwa.lua
 
 ## Every program the session starts is in the image. The commands are
 ## chained with &&, so one missing program also stops everything after it,
