@@ -15,6 +15,10 @@
 // niwaniwa-auth-quick in /run/niwaniwa-greeter, which PAM checks. With a
 // password typed they are not asked, so the password never waits on them.
 //
+// The form shows on every screen, and what is typed is shared between them;
+// the keyboard goes to the screen Hyprland has focused, which follows the
+// mouse.
+//
 // Keys: Enter logs in, F2 picks the next user, F3 the next session, F4
 // switches between the list of users and typing a user name (for an account
 // not in the list, or when there is none).
@@ -22,6 +26,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Greetd
 import Quickshell.Wayland
@@ -51,7 +56,9 @@ ShellRoot {
     property string quickMethods: "none"
     readonly property bool quick: quickMethods !== "none" && quickMethods !== ""
 
-    // The password typed, held until greetd asks for it.
+    // The password typed so far, on whichever screen.
+    property string typed: ""
+    // The password submitted, held until greetd asks for it.
     property string pendingPassword: ""
     // True while greetd waits for an answer the person still has to type.
     property bool awaitingAnswer: false
@@ -100,7 +107,7 @@ ShellRoot {
         }
     }
 
-    // Asks the primary screen to put the typing where it belongs now.
+    // Asks every screen to put the typing where it belongs now.
     signal focusWanted
 
     function toggleOtherUser() {
@@ -227,13 +234,14 @@ ShellRoot {
             id: window
 
             required property var modelData
-            readonly property bool primary: modelData === Quickshell.screens[0]
+            readonly property bool focused:
+                modelData.name === (Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name)
 
             screen: modelData
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: primary ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: focused ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             color: Theme.background
 
             SystemClock {
@@ -242,7 +250,7 @@ ShellRoot {
             }
 
             ColumnLayout {
-                visible: window.primary
+                id: form
                 anchors.centerIn: parent
                 spacing: 14
                 width: 360
@@ -304,27 +312,38 @@ ShellRoot {
                         : "Password, or Enter for fingerprint or key"
                     secret: !root.answerVisible
                     inputEnabled: Greetd.state === GreetdState.Inactive || root.awaitingAnswer
+                    text: root.typed
+                    onTextEdited: root.typed = text
                     onAccepted: {
-                        root.submit(text);
-                        text = "";
+                        const typed = root.typed;
+                        root.typed = "";
+                        root.submit(typed);
                     }
                     onTabPressed: if (root.otherUser) userName.takeFocus()
                     onKeyPressed: event => root.handleKey(event)
                 }
 
-                // The primary screen's typing goes to the user name while it
-                // is typed and is empty, else to the password.
+                // The typing goes to the user name while it is typed and is
+                // empty, else to the password.
+                function placeFocus() {
+                    if (root.otherUser && root.otherName === "")
+                        userName.takeFocus();
+                    else
+                        password.takeFocus();
+                }
                 Connections {
                     target: root
-                    enabled: window.primary
                     function onFocusWanted() {
-                        if (root.otherUser && root.otherName === "")
-                            userName.takeFocus();
-                        else
-                            password.takeFocus();
+                        form.placeFocus();
                     }
                 }
-                Component.onCompleted: if (window.primary) root.focusWanted()
+                Connections {
+                    target: window
+                    function onFocusedChanged() {
+                        form.placeFocus();
+                    }
+                }
+                Component.onCompleted: placeFocus()
 
                 Text {
                     Layout.fillWidth: true
@@ -346,7 +365,6 @@ ShellRoot {
             }
 
             Row {
-                visible: window.primary
                 anchors { right: parent.right; bottom: parent.bottom; margins: 20 }
                 spacing: 18
 

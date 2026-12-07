@@ -141,7 +141,8 @@ QuickShell configuration, in the same colours as the bar, shown by a Hyprland
 of its own (`/usr/share/niwaniwa/greeter/hyprland.lua`) that has no key
 bindings, so nothing can be started from it before a login. greetd checks the
 password with PAM; the screen runs as the unprivileged `greetd` account and
-only passes on what is typed. It lists every session in
+only passes on what is typed. The form shows on every screen, and the keyboard goes
+to the one under the mouse. It lists every session in
 `/usr/share/wayland-sessions` and starts Niwaniwa unless you pick another
 (`F2` picks the next user, `F3` the next session). *Another user* (or `F4`)
 lets you type a user name instead, for an account not in the list. It
