@@ -3,6 +3,9 @@
 // rules for one address or network made from a form); and custom rules,
 // firewalld rich rules typed in full; and the ssh server: on or off, root
 // login, and keys only.
+// The page reads firewalld over D-Bus with busctl, a few milliseconds a
+// call, where each firewall-cmd run costs half a second; until the first
+// read is in it shows no setting as made.
 // Switching it goes through niwaniwa-admin and pkexec; every other change
 // goes through firewall-cmd, both for now and permanently, and firewalld's
 // own polkit rules ask for an administrator's password.
@@ -19,7 +22,12 @@ Panel {
     id: panel
     title: "Firewall"
 
+    // Whether the first read of firewalld, and of the ssh server, is in.
+    property bool loaded: false
+    property bool sshLoaded: false
     property bool running: false
+    // Why firewalld refused a read, if it did.
+    property string unread: ""
     property string zone: ""
     property var zones: []
     property var services: []
@@ -120,57 +128,89 @@ Panel {
     }
 
     function load() {
-        state.running = true;
+        firewallRead.running = true;
+        sshRead.running = true;
     }
 
     Component.onCompleted: load()
 
-    // One line per fact, as "name: values".
+    // firewalld's answers from busctl, one line each as "name json", or
+    // "name why" for a call refused; a stopped firewalld gives nothing.
+    // --auto-start=no keeps a read from starting a stopped firewalld
+    // through D-Bus.
     Process {
-        id: state
+        id: firewallRead
+        command: ["sh", "-c", `
+            c() {
+                interface=org.fedoraproject.FirewallD1$1
+                shift
+                busctl --system --json=short --auto-start=no call org.fedoraproject.FirewallD1 \\
+                    /org/fedoraproject/FirewallD1 "$interface" "$@" 2>&1
+            }
+            if ! zone=$(c "" getDefaultZone); then
+                systemctl --quiet is-active firewalld.service && echo "zone $zone" | head -n 1
+                exit 0
+            fi
+            echo "zone $zone"
+            echo "settings $(c .zone getZoneSettings2 s "$(printf '%s' "$zone" | cut -d '"' -f 8)")"
+            echo "zones $(c .zone getZones)"
+            echo "logdenied $(c "" getLogDenied)"
+            echo "all $(c "" listServices)"
+        `]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const f = {};
+                let refused = "";
+                for (const line of text.split("\n")) {
+                    const i = line.indexOf(" ");
+                    if (i <= 0)
+                        continue;
+                    try {
+                        f[line.slice(0, i)] = JSON.parse(line.slice(i + 1)).data[0];
+                    } catch (e) {
+                        refused = refused || line.slice(i + 1);
+                    }
+                }
+                const settings = f.settings ?? {};
+                const list = key => settings[key]?.data ?? [];
+                panel.running = f.zone !== undefined;
+                panel.unread = refused;
+                panel.logDenied = f.logdenied ?? "off";
+                panel.zone = f.zone ?? "";
+                panel.zones = f.zones ?? [];
+                panel.services = list("services");
+                panel.ports = list("ports").map(p => p[0] + "/" + p[1]);
+                panel.allServices = f.all ?? [];
+                panel.rules = list("rules_str");
+                panel.loaded = true;
+            }
+        }
+    }
+
+    // The ssh server, one line per fact, as "name: value".
+    Process {
+        id: sshRead
         command: ["sh", "-c", [
-            "echo \"state: $(firewall-cmd --state 2>&1)\"",
-            "echo \"logdenied: $(firewall-cmd --get-log-denied 2>/dev/null)\"",
             "echo \"sshd: $(systemctl is-active sshd.service 2>/dev/null)\"",
             // niwaniwa-admin's copy: sshd_config.d itself is root's alone.
             "echo \"sshroot: $(sed -n 's/^root=//p' /etc/niwaniwa/ssh 2>/dev/null)\"",
             "echo \"sshpasswords: $(sed -n 's/^passwords=//p' /etc/niwaniwa/ssh 2>/dev/null)\"",
             "echo \"sshkeys: $(grep -cE '^(ssh-|ecdsa-|sk-)' ~/.ssh/authorized_keys 2>/dev/null || echo 0)\"",
-            "zone=$(firewall-cmd --get-default-zone) || exit 0",
-            "echo \"zone: $zone\"",
-            "echo \"zones: $(firewall-cmd --get-zones)\"",
-            "echo \"services: $(firewall-cmd --zone=\"$zone\" --list-services)\"",
-            "echo \"ports: $(firewall-cmd --zone=\"$zone\" --list-ports)\"",
-            "echo \"all: $(firewall-cmd --get-services)\"",
-            "firewall-cmd --zone=\"$zone\" --list-rich-rules | sed 's/^/rule: /'",
         ].join("\n")]
         stdout: StdioCollector {
             onStreamFinished: {
                 const f = {};
-                const rules = [];
                 for (const line of text.split("\n")) {
                     const i = line.indexOf(": ");
-                    if (i <= 0)
-                        continue;
-                    if (line.startsWith("rule: "))
-                        rules.push(line.slice(i + 2).trim());
-                    else
+                    if (i > 0)
                         f[line.slice(0, i)] = line.slice(i + 2).trim();
                 }
-                const words = key => (f[key] ?? "").split(/\s+/).filter(w => w !== "");
-                panel.running = f.state === "running";
-                panel.logDenied = f.logdenied ?? "off";
                 panel.sshOn = f.sshd === "active";
                 // Without niwaniwa's file, Fedora's defaults: root with a key, passwords taken.
                 panel.sshRoot = (f.sshroot || "yes") === "yes";
                 panel.sshPasswords = (f.sshpasswords || "yes") === "yes";
                 panel.sshKeys = parseInt(f.sshkeys) || 0;
-                panel.zone = f.zone ?? "";
-                panel.zones = words("zones");
-                panel.services = words("services");
-                panel.ports = words("ports");
-                panel.allServices = words("all");
-                panel.rules = rules;
+                panel.sshLoaded = true;
             }
         }
     }
@@ -216,8 +256,9 @@ Panel {
 
         Option {
             label: "Firewall"
-            description: panel.running
-                ? "Other computers reach only what is let in below."
+            description: !panel.loaded ? "Reading the firewall settings…"
+                : panel.unread !== "" ? "Could not read every setting: " + panel.unread
+                : panel.running ? "Other computers reach only what is let in below."
                 : "Off: other computers can reach every service this computer runs."
             RowLayout {
                 spacing: 8
@@ -229,7 +270,7 @@ Panel {
                 }
                 Switch {
                     checked: panel.running
-                    enabled: !power.busy && !state.running
+                    enabled: panel.loaded && !power.busy && !firewallRead.running
                     onToggled: {
                         panel.message = "";
                         power.run(["pkexec", "/usr/libexec/niwaniwa-admin", "firewall", checked ? "on" : "off"]);
@@ -451,7 +492,8 @@ Panel {
 
     Group {
         title: "SSH"
-        description: panel.sshKeys > 0
+        description: !panel.sshLoaded ? "Reading the ssh settings…"
+            : panel.sshKeys > 0
             ? "Keys in your ~/.ssh/authorized_keys: " + panel.sshKeys + "."
             : "No key in your ~/.ssh/authorized_keys yet: add one from the other computer (ssh-copy-id) before turning on keys only."
 
@@ -460,7 +502,7 @@ Panel {
             description: "Runs the ssh server and lets ssh in through the firewall."
             Switch {
                 checked: panel.sshOn
-                enabled: !power.busy
+                enabled: panel.sshLoaded && !power.busy
                 onToggled: {
                     panel.setSsh(checked, panel.sshRoot, panel.sshPasswords);
                     checked = Qt.binding(() => panel.sshOn);
@@ -472,7 +514,7 @@ Panel {
             description: "With a key only, never a password."
             Switch {
                 checked: panel.sshRoot
-                enabled: !power.busy
+                enabled: panel.sshLoaded && !power.busy
                 onToggled: {
                     panel.setSsh(panel.sshOn, checked, panel.sshPasswords);
                     checked = Qt.binding(() => panel.sshRoot);
@@ -485,7 +527,7 @@ Panel {
             Switch {
                 checked: !panel.sshPasswords
                 // Turning it on with no key would shut this account out over ssh.
-                enabled: !power.busy && (panel.sshKeys > 0 || !checked)
+                enabled: panel.sshLoaded && !power.busy && (panel.sshKeys > 0 || !checked)
                 onToggled: {
                     panel.setSsh(panel.sshOn, panel.sshRoot, !checked);
                     checked = Qt.binding(() => !panel.sshPasswords);

@@ -220,6 +220,7 @@ echo "ssh switches"
 # sshd_config.d is root's alone. Clicking "Root may log in" off then asks
 # niwaniwa-admin for no root and keeps passwords as the file has them. A
 # stand-in pkexec prints what it was asked on stderr, which the page shows.
+# Before either read is in, the page shows no choice as made.
 mkdir -m 0755 "${WORK}/ssh" "${WORK}/ssh/stubs"
 printf 'root=yes\npasswords=no\n' > "${WORK}/ssh/state"
 printf '#!/bin/sh\necho "pkexec $*" >&2\nexit 1\n' > "${WORK}/ssh/stubs/pkexec"
@@ -254,8 +255,11 @@ ShellRoot {
                 }
                 return null;
             }
-            // The page reads its state with several slow firewall-cmd
-            // calls; it is clicked once it shows keys only.
+            // Until its first read the page shows no state of its own: the
+            // ssh switches are off limits and the firewall says it is reading.
+            Component.onCompleted: console.warn("before read " + panel.switchIn(panel.find(panel, "Root may log in")).enabled
+                + " " + panel.find(panel, "Firewall").description)
+            // The switch is clicked once the page shows keys only.
             Timer {
                 interval: 200
                 repeat: true
@@ -277,6 +281,8 @@ ShellRoot {
 QML
 log="$(qml_output "${WORK}/bar" ssh-root.qml -e PATH=/stubs:/usr/bin:/bin \
     -v "${WORK}/ssh/stubs:/stubs:ro,Z" -v "${WORK}/ssh/state:/etc/niwaniwa/ssh:ro,Z")"
+check "nothing is shown as set before the page has read it" "false Reading the firewall settings…" \
+    "$(sed -n 's/.*WARN qml: before read //p' <<< "${log}" | tail -n 1)"
 check "the root switch shows the saved choice" "true" "$(sed -n 's/.*WARN qml: root switch //p' <<< "${log}" | tail -n 1)"
 check "turning it off asks for no root, keeping keys only" "pkexec /usr/libexec/niwaniwa-admin ssh off no no" \
     "$(sed -n 's/.*WARN qml: asked //p' <<< "${log}" | tail -n 1)"
