@@ -381,6 +381,80 @@ else
     echo "        got: ${got}"
 fi
 
+echo "displays refresh rate and workspaces"
+# The same three screens. monitors.lua gives DP-1 "full-screen windows" (2),
+# which the panel reads back and writes again, and the settings put
+# workspace 6 on DP-1 and workspace 4 on DP-3, not connected. Choosing
+# HDMI-A-1 for workspace 6 saves it and moves the workspace there.
+mkdir -m 0755 "${WORK}/ws" "${WORK}/ws/stubs" "${WORK}/ws/config" "${WORK}/ws/out"
+chmod 0777 "${WORK}/ws/out"
+cat > "${WORK}/ws/stubs/hyprctl" <<'STUB'
+#!/bin/sh
+case "$*" in
+    "monitors all -j") cat <<'JSON' ;;
+[{"name":"eDP-1","width":2560,"height":1600,"x":0,"y":0,"scale":1.25,"transform":0,"disabled":false},
+ {"name":"DP-1","width":3840,"height":2160,"x":2048,"y":0,"scale":1.5,"transform":0,"disabled":false},
+ {"name":"HDMI-A-1","width":1920,"height":1080,"x":4608,"y":0,"scale":1,"transform":1,"disabled":false}]
+JSON
+    dispatch*) echo "$*" >> /out/hyprctl ;;
+esac
+STUB
+printf '#!/bin/sh\necho "$*" > /out/saved\n' > "${WORK}/ws/stubs/niwaniwa-settings"
+chmod 0755 "${WORK}/ws/stubs/hyprctl" "${WORK}/ws/stubs/niwaniwa-settings"
+cat > "${WORK}/ws/config/monitors.lua" <<'LUA'
+hl.monitor({ output = "DP-1", mode = "preferred", position = "auto", scale = 1.5, transform = 0, vrr = 2 })
+LUA
+printf 'workspace_6_screen=DP-1\nworkspace_4_screen=DP-3\n' > "${WORK}/ws/config/settings"
+chmod 0644 "${WORK}/ws/config/monitors.lua" "${WORK}/ws/config/settings"
+cat > "${WORK}/bar/displays-workspaces.qml" <<'QML'
+import QtQuick
+import Quickshell
+import "controlcenter"
+ShellRoot {
+    FloatingWindow {
+        DisplaysPanel {
+            id: panel
+            function find(item, key) {
+                if (item.key === key)
+                    return item;
+                for (const child of item.children) {
+                    const found = find(child, key);
+                    if (found)
+                        return found;
+                }
+                return null;
+            }
+            Timer {
+                interval: 1500
+                running: true
+                onTriggered: {
+                    const choice = panel.find(panel, "workspace_6_screen");
+                    console.warn("vrr " + panel.pending.map(p => p.vrr).join(" "));
+                    console.warn("rule " + panel.rules().split("\n")[2]);
+                    console.warn("choices " + choice.model.join(",") + " at " + choice.currentIndex);
+                    choice.activated(3);
+                }
+            }
+        }
+    }
+}
+QML
+log="$(qml_output "${WORK}/bar" displays-workspaces.qml -e PATH=/stubs:/usr/bin:/bin \
+    -v "${WORK}/ws/stubs:/stubs:ro,Z" -v "${WORK}/ws/config:/tmp/.config/niwaniwa:ro,Z" -v "${WORK}/ws/out:/out:Z")"
+check "a screen's refresh rate is read from monitors.lua" "0 2 0" \
+    "$(sed -n 's/.*WARN qml: vrr //p' <<< "${log}" | tail -n 1)"
+check "a screen's refresh rate is written to monitors.lua" \
+    'hl.monitor({ output = "DP-1", mode = "preferred", position = "2048x0", scale = 1.5, transform = 0, vrr = 2 })' \
+    "$(sed -n 's/.*WARN qml: rule //p' <<< "${log}" | tail -n 1)"
+check "a workspace offers every screen and its saved one, not connected" \
+    "Any screen,eDP-1,DP-1,HDMI-A-1,DP-3 (not connected) at 2" \
+    "$(sed -n 's/.*WARN qml: choices //p' <<< "${log}" | tail -n 1)"
+check "choosing a workspace's screen saves it" "set workspace_6_screen HDMI-A-1" \
+    "$(cat "${WORK}/ws/out/saved" 2>/dev/null)"
+check "choosing a workspace's screen moves the workspace there" \
+    'dispatch hl.dsp.workspace.move({ workspace = "6", monitor = "HDMI-A-1" })' \
+    "$(cat "${WORK}/ws/out/hyprctl" 2>/dev/null)"
+
 echo "update download"
 # Download is pressed twice in About, then another panel is opened before the
 # stand-in niwaniwa-update finishes. It runs once, to its end, and a

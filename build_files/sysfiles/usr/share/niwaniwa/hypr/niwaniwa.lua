@@ -57,6 +57,23 @@ if monitors then
     dofile(monitors_file)
 end
 
+-- workspace_<n>_screen (Settings > Displays) puts workspace n on that
+-- screen. The lowest workspace a screen has is the one it shows when it
+-- comes on; elsewhere Hyprland would take the lowest free one.
+local own_workspaces = {}
+for key, screen in pairs(settings) do
+    local n = tonumber(key:match("^workspace_(%d+)_screen$") or "")
+    if n and screen ~= "" then
+        own_workspaces[#own_workspaces + 1] = { n = n, screen = screen }
+    end
+end
+table.sort(own_workspaces, function(a, b) return a.n < b.n end)
+local has_default = {}
+for _, w in ipairs(own_workspaces) do
+    hl.workspace_rule({ workspace = tostring(w.n), monitor = w.screen, default = not has_default[w.screen] })
+    has_default[w.screen] = true
+end
+
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("GDK_BACKEND", "wayland,x11,*")

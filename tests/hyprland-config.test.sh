@@ -95,15 +95,19 @@ cursor_hide_while_typing=true
 window_blur=false
 window_shadow=false
 window_focus=click
+workspace_1_screen=Virtual-1
+workspace_2_screen=Virtual-1
+workspace_6_screen=DP-1
+workspace_7_screen=
 SETTINGS
 printf 'terminal=SUPER + T, SUPER + code:36\nfloat=\n' > "${WORK}/home/.config/niwaniwa/keybindings"
 cat > "${WORK}/home/.config/niwaniwa/monitors.lua" <<'LUA'
-hl.monitor({ output = "Virtual-1", mode = "preferred", position = "auto", scale = 1, transform = 0 })
+hl.monitor({ output = "Virtual-1", mode = "preferred", position = "auto", scale = 1, transform = 0, vrr = 2 })
 LUA
 verify "with an account's settings, keybindings and monitors.lua" hypr/niwaniwa.lua
 
 printf '%s\n' repeat_rate=fast pointer_acceleration=maybe window_border_active=red window_border_inactive=#12345 \
-    window_workspace_style=spin window_dim=-20 cursor_hide_seconds=soon \
+    window_workspace_style=spin window_dim=-20 cursor_hide_seconds=soon workspace_x_screen=DP-1 \
     > "${WORK}/home/.config/niwaniwa/settings"
 verify "settings that are not numbers, true/false or colours fall back to the defaults" hypr/niwaniwa.lua
 

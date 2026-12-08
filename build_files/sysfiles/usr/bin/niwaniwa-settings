@@ -13,10 +13,10 @@
 # own ~/.config/niwaniwa/settings, where a key wins over the default. Both are
 # "key=value" lines. The bar notices a change at once; the theme is applied
 # by niwaniwa-theme, the idle times and locking by niwaniwa-idle, which is
-# told here, the keyboard, mouse, touchpad and windows by niwaniwa.lua,
-# reloaded here, the font and the dark or light mode of GTK applications by
-# niwaniwa-theme fonts and niwaniwa-theme mode, and the terminal font by
-# niwaniwa-theme terminals.
+# told here, the keyboard, mouse, touchpad, windows and workspaces by
+# niwaniwa.lua, reloaded here, the font and the dark or light mode of GTK
+# applications by niwaniwa-theme fonts and niwaniwa-theme mode, and the
+# terminal font by niwaniwa-theme terminals.
 set -euo pipefail
 
 ## NIWANIWA_DATA_DIR replaces /usr/share/niwaniwa, for the tests.
@@ -64,7 +64,7 @@ case "${1:-}" in
             mv "${USER_FILE}.next" "${USER_FILE}.new"
             case "${key}" in
                 screensaver_*|screen_off_*|suspend_*|lock_on|stay_awake) idle=1 ;;
-                kb_*|repeat_*|pointer_*|mouse_*|touchpad_*|left_handed|window_*|device_*) input=1 ;;
+                kb_*|repeat_*|pointer_*|mouse_*|touchpad_*|left_handed|window_*|device_*|workspace_*) input=1 ;;
                 font|font_size) fonts=1 ;;
                 mode) mode=1 ;;
                 terminal_font|terminal_font_size) terminals=1 ;;

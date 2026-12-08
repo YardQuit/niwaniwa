@@ -1,12 +1,16 @@
 // Displays: where the screens sit beside each other (dragged in a small
-// map of them), and each screen's resolution, scale, orientation and whether
-// it is used. "Apply" writes ~/.config/niwaniwa/monitors.lua, one hl.monitor
+// map of them), and each screen's resolution, scale, orientation, variable
+// refresh rate and whether it is used. "Apply" writes ~/.config/niwaniwa/monitors.lua, one hl.monitor
 // line per screen, which niwaniwa.lua loads, and reloads Hyprland. Unless
 // the change is kept within 15 seconds, the previous file comes back, so a
 // screen that goes dark puts itself right.
 //
 // A screen's resolution is "Automatic" (Hyprland's preferred mode, the best
 // fit, which follows a virtual machine's window) unless one is picked here.
+//
+// With more than one screen, each of the workspaces 1 to 10 can belong to a
+// screen: the workspace_<n>_screen settings, which niwaniwa.lua turns into
+// workspace rules. Choosing a screen also moves the workspace there now.
 
 import QtQuick
 import QtQuick.Layouts
@@ -25,6 +29,8 @@ Panel {
     // Hyprland's transforms 0 to 7: the four turns, then the same flipped.
     readonly property var rotations: ["Normal", "90°", "180°", "270°",
         "Flipped", "Flipped, 90°", "Flipped, 180°", "Flipped, 270°"]
+    // Hyprland's vrr values 0 to 3.
+    readonly property var refreshChoices: ["Off", "On", "Full-screen windows", "Full-screen games and video"]
 
     // The screens as Hyprland reports them, and the settings being edited.
     property var screens: []
@@ -49,16 +55,18 @@ Panel {
         monitors.running = true;
     }
 
-    // The mode monitors.lua sets for a screen, or "preferred" when it sets
-    // none.
-    function savedMode(name) {
+    // What monitors.lua sets as key (mode or vrr) for the screen called
+    // name, as text, or fallback when it sets none.
+    function savedField(name, key, fallback) {
         const text = saved.loaded ? saved.text() : "";
         for (const line of text.split("\n")) {
-            const m = line.match(/output = "((?:[^"\\]|\\.)*)", mode = "([^"]*)"/);
-            if (m && m[1].replace(/\\(.)/g, "$1") === name)
-                return m[2];
+            const m = line.match(/output = "((?:[^"\\]|\\.)*)"/);
+            if (!m || m[1].replace(/\\(.)/g, "$1") !== name)
+                continue;
+            const v = line.match(new RegExp("\\b" + key + ' = (?:"([^"]*)"|([-0-9.]+))'));
+            return v ? (v[1] ?? v[2]) : fallback;
         }
-        return "preferred";
+        return fallback;
     }
 
     // A pending entry for a screen as it is now.
@@ -66,7 +74,8 @@ Panel {
         return {
             name: m.name,
             enabled: !m.disabled,
-            mode: savedMode(m.name),
+            mode: savedField(m.name, "mode", "preferred"),
+            vrr: Number(savedField(m.name, "vrr", "0")),
             scale: Number(m.scale),
             transform: m.transform % 8,
             x: m.x ?? 0,
@@ -138,7 +147,7 @@ Panel {
             else
                 lines.push("hl.monitor({ output = " + luaString(p.name) + ", mode = " + luaString(p.mode)
                     + ", position = " + luaString(p.placed ? p.x + "x" + p.y : "auto") + ", scale = " + p.scale
-                    + ", transform = " + p.transform + " })");
+                    + ", transform = " + p.transform + ", vrr = " + p.vrr + " })");
         }
         return lines.join("\n") + "\n";
     }
@@ -157,6 +166,19 @@ Panel {
     function revert() {
         countdown = 0;
         writeFile(previousExisted ? previousText : "", false);
+    }
+
+    // The workspaces' screens: "" for any screen, else a screen's name.
+    function workspaceScreen(n) {
+        return Settings.values["workspace_" + n + "_screen"] ?? "";
+    }
+
+    // Moves workspace n to the screen called name, if the workspace exists;
+    // the setting itself is saved by the drop-down.
+    function moveWorkspace(n, name) {
+        if (name !== "")
+            Quickshell.execDetached(["hyprctl", "dispatch",
+                "hl.dsp.workspace.move({ workspace = \"" + n + "\", monitor = " + luaString(name) + " })"]);
     }
 
     Component.onCompleted: load()
@@ -380,6 +402,49 @@ Panel {
                     model: panel.rotations
                     currentIndex: screenGroup.entry.transform
                     onActivated: i => panel.change(screenGroup.index, "transform", i)
+                }
+            }
+
+            Option {
+                label: "Variable refresh rate"
+                description: "The screen follows the frame rate of a game or video. It needs a screen with "
+                    + "FreeSync or G-Sync Compatible, and some screens flicker with it."
+                visible: screenGroup.entry.enabled
+                ComboBox {
+                    implicitWidth: 280
+                    model: panel.refreshChoices
+                    currentIndex: Math.min(Math.max(screenGroup.entry.vrr, 0), 3)
+                    onActivated: i => panel.change(screenGroup.index, "vrr", i)
+                }
+            }
+        }
+    }
+
+    Group {
+        id: workspaces
+        // A screen named in a setting but not connected stays a choice.
+        readonly property var savedScreens: [...Array(10).keys()].map(i => panel.workspaceScreen(i + 1))
+            .filter(s => s !== "")
+        readonly property var choices: [{ value: "", label: "Any screen" }].concat(
+            panel.screens.map(m => ({ value: m.name, label: m.name })),
+            [...new Set(savedScreens)].filter(s => !panel.screens.some(m => m.name === s))
+                .map(s => ({ value: s, label: s + " (not connected)" })))
+
+        visible: panel.screens.length > 1 || savedScreens.length > 0
+        title: "Workspaces"
+        description: "The screen each workspace opens on; the first one a screen has is shown when it comes on. "
+            + "A workspace whose screen is not connected opens on another."
+
+        Repeater {
+            model: 10
+
+            Option {
+                required property int index
+                label: "Workspace " + (index + 1)
+                SettingChoice {
+                    key: "workspace_" + (index + 1) + "_screen"
+                    choices: workspaces.choices
+                    onActivated: i => panel.moveWorkspace(index + 1, workspaces.choices[i].value)
                 }
             }
         }

@@ -127,6 +127,12 @@ cursor_hide_while_typing=false
 # names). What a device leaves out follows the settings above; an empty name
 # turns its own settings off. Settings > Mouse & touchpad writes these.
 
+# Workspaces on a screen of their own: workspace_<n>_screen=<screen> puts
+# workspace n (1 to 10) on that screen, named as "hyprctl monitors" names it
+# (DP-1, eDP-1). The lowest workspace a screen has is the one it shows when
+# it comes on. Unset or empty means the workspace opens on the screen in
+# use. Settings > Displays writes these.
+
 # The top bar: the items on each side, in order, and the items turned off,
 # all comma-separated. The items are workspaces, layout, title, tray,
 # network, bluetooth, volume, battery, clock, notifications, power (the menu

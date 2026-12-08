@@ -235,7 +235,7 @@ QuickShell like the bar and in the same colours. Its panels:
 | Appearance | The theme and whether applications are dark or light, the wallpaper among the theme's backgrounds and your pictures in `~/Pictures/Wallpapers`, and the fonts: the system's (the shell, Settings, the launcher and, once chosen, GTK applications), the top bar's and the terminals', each a family and a size. |
 | Windows | Whether the keys go to the window under the pointer or the one last clicked, the gaps between windows and at the screen's edges (none by default), the border's width, rounded corners and their radius, shadow and blur, and whether windows animate and for how long. |
 | Top bar | Which items the bar shows, on which side, in what order and at what text size: workspaces, layout, window title, tray, network, Bluetooth, volume, battery, clock, power menu and each installed applet. An item left at "bar" takes the bar's font size from Appearance; icons are drawn a little larger than text of the same size. |
-| Displays | Where the screens stand, dragged in a map of them that snaps to their edges, and each screen's resolution, scale, orientation (turned and flipped) and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. |
+| Displays | Where the screens stand, dragged in a map of them that snaps to their edges, and each screen's resolution, scale, orientation (turned and flipped), variable refresh rate (off, on, or only for full-screen windows or full-screen games and video) and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. With more than one screen, Workspaces puts each of the workspaces 1 to 10 on a screen of its own (the `workspace_<n>_screen` settings) and moves it there at once. |
 | Sound | Output and input devices, their volume and mute, and each playing application's volume. |
 | Power | The battery, the power mode (performance, balanced, power saver), when the screensaver starts, the screen turns off and the computer suspends, separately on AC and on battery, and when the password is asked for: as the screensaver ends, as the screen turns off, or never. |
 | Network | Wi-Fi on or off, its networks (connect, password, forget) and the wired connections. VPN, enterprise Wi-Fi and fixed addresses open `nm-connection-editor`. |
@@ -285,9 +285,10 @@ changes one. The bar follows a change at once.
 | `window_workspace_style` | `slide` | How workspaces switch: `slide`, `slidevert` (up and down) or `fade`. |
 | `window_blur`, `window_shadow` | `true`, `true` | Blur behind see-through windows; shadows. |
 | `window_focus` | `pointer` | Which window takes the keys: `pointer` for the one under the mouse pointer, `click` for the one last clicked. |
+| `workspace_<n>_screen` | (empty) | The screen workspace `n` (1 to 10) opens on, as `hyprctl monitors` names it (`DP-1`); the lowest workspace a screen has is the one it shows when it comes on. Empty is the screen in use. |
 | `terminal_font`, `terminal_font_size` | (empty) | The terminals' font and size in points; empty is each terminal's own. |
 
-The keyboard, mouse, touchpad and window settings are read by
+The keyboard, mouse, touchpad, window and workspace settings are read by
 `niwaniwa.lua`, and `niwaniwa-settings set` reloads Hyprland when one
 changes; lines of your own in `~/.config/hypr/hyprland.lua` still win.
 `niwaniwa-settings set` takes several key and value pairs at once.
