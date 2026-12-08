@@ -33,6 +33,8 @@ STUB
 cat > "${WORK}/systemctl" <<STUB
 #!/usr/bin/bash
 echo "systemctl \$*" >> "${WORK}/calls"
+[ "\$1" = is-active ] && cat "${WORK}/active" 2>/dev/null
+exit 0
 STUB
 chmod +x "${WORK}/bootc" "${WORK}/systemctl"
 export NIWANIWA_UPDATE_BOOTC="${WORK}/bootc" NIWANIWA_UPDATE_SYSTEMCTL="${WORK}/systemctl"
@@ -47,7 +49,9 @@ status() {  # $1: booted digest, $2: cached update digest or "", $3: staged dige
 
 status sha256:a "" ""
 check "nothing newer is none" "none" "$("${UPDATE}" check)"
-check "check asks bootc to check only" "upgrade --check|status --format json" "$(paste -sd "|" "${WORK}/calls")"
+check "check asks bootc to check only" \
+    "systemctl is-active bootc-fetch-apply-updates.service|upgrade --check|status --format json" \
+    "$(paste -sd "|" "${WORK}/calls")"
 status sha256:a sha256:a ""
 check "an update that is the running image is none" "none" "$("${UPDATE}" check)"
 status sha256:a sha256:b ""
@@ -59,6 +63,11 @@ check "download starts the update unit, which goes on without Settings" \
     "systemctl start bootc-fetch-apply-updates.service" "$(head -n 1 "${WORK}/calls")"
 status sha256:a sha256:c sha256:b
 check "an image newer than the staged one is available" "available 43.2" "$("${UPDATE}" check)"
+: > "${WORK}/calls"
+echo activating > "${WORK}/active"
+check "while the unit downloads, check says so" "downloading" "$("${UPDATE}" check)"
+check "and asks no registry" "systemctl is-active bootc-fetch-apply-updates.service" "$(paste -sd "|" "${WORK}/calls")"
+rm "${WORK}/active"
 if "${UPDATE}" switch quay.io/other/image 2>/dev/null; then
     fail "anything but check and download is refused"
 else

@@ -9,7 +9,8 @@
 #       asks the registry about the image the computer follows and prints one
 #       line: "available <version>" when a newer image is there to download,
 #       "staged <version>" when it is downloaded and waits for a restart, or
-#       "none".
+#       "none"; or "downloading" when the update unit is downloading now,
+#       without asking the registry.
 #   pkexec /usr/libexec/niwaniwa-update download
 #       downloads the newer image and stages it for the next start by
 #       starting bootc-fetch-apply-updates.service, the unit the image's timer
@@ -25,9 +26,11 @@ set -euo pipefail
 die() { echo "niwaniwa-update: $*" >&2; exit 2; }
 
 ## The tests put stand-ins for bootc and systemctl here; root always runs
-## the real ones.
-BOOTC="bootc"
-SYSTEMCTL="systemctl"
+## the real ones, by their full paths.
+BOOTC="/usr/bin/bootc"
+SYSTEMCTL="/usr/bin/systemctl"
+JQ="/usr/bin/jq"
+UNIT="bootc-fetch-apply-updates.service"
 if [ "$(id -u)" != 0 ]; then
     BOOTC="${NIWANIWA_UPDATE_BOOTC:?run through pkexec}"
     SYSTEMCTL="${NIWANIWA_UPDATE_SYSTEMCTL:?run through pkexec}"
@@ -36,7 +39,7 @@ fi
 state() {  # prints available, staged or none, as described above
     ## "bootc upgrade --check" leaves what it found in the status as
     ## cachedUpdate; it is news only if it is neither running nor staged.
-    "${BOOTC}" status --format json | jq -r '
+    "${BOOTC}" status --format json | "${JQ}" -r '
         .status as $s
         | ($s.booted.image.imageDigest // "") as $booted
         | ($s.staged.image.imageDigest // "") as $staged
@@ -51,13 +54,18 @@ state() {  # prints available, staged or none, as described above
 case "${1:-}" in
     check)
         [ $# -eq 1 ] || die "check takes nothing more"
+        ## A check would wait on the download's lock or fail; say what runs.
+        if [ "$("${SYSTEMCTL}" is-active "${UNIT}")" = activating ]; then
+            echo downloading
+            exit 0
+        fi
         "${BOOTC}" upgrade --check >/dev/null
         state
         ;;
     download)
         [ $# -eq 1 ] || die "download takes nothing more"
         ## The unit is a oneshot, so starting it waits for it to end.
-        "${SYSTEMCTL}" start bootc-fetch-apply-updates.service
+        "${SYSTEMCTL}" start "${UNIT}"
         state
         ;;
     *)

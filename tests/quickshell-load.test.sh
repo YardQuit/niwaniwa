@@ -550,6 +550,51 @@ else
     printf '        got: %s\n' "${log//$'\n'/$'\n'             }"
 fi
 
+echo "update check during a download"
+# Check is pressed before Settings has seen that the download unit runs: the
+# stand-in niwaniwa-update answers "downloading", and About then waits for
+# the unit as when it was running at the start. The stand-in systemctl says
+# "inactive", then "activating" once, then "inactive".
+mkdir -m 0755 "${WORK}/during"
+cat > "${WORK}/during/systemctl" <<'STUB'
+#!/bin/sh
+echo "$*" >> /tmp/rt/systemctl.log
+[ "$(wc -l < /tmp/rt/systemctl.log)" -eq 2 ] && echo activating || echo inactive
+STUB
+printf '#!/bin/sh\necho downloading\n' > "${WORK}/during/pkexec"
+chmod 0755 "${WORK}/during/systemctl" "${WORK}/during/pkexec"
+cat > "${WORK}/bar/update-during.qml" <<'QML'
+import QtQuick
+import Quickshell
+import "controlcenter"
+ShellRoot {
+    FloatingWindow {
+        Loader { id: about; source: "controlcenter/AboutPanel.qml" }
+        Timer { interval: 500; running: true; onTriggered: about.item.runUpdate("check") }
+        Timer {
+            interval: 1500
+            running: true
+            onTriggered: console.warn("update then " + Updater.busy + " " + Updater.verb + " " + Updater.state)
+        }
+        Connections {
+            target: Updater
+            function onFinished() { console.warn("update ended '" + Updater.state + "'"); }
+        }
+    }
+}
+QML
+log="$(qml_output "${WORK}/bar" update-during.qml -e PATH=/during:/usr/bin:/bin -v "${WORK}/during:/during:ro,Z" \
+    | sed -n 's/.*WARN qml: update //p')"
+expected="ended 'Downloading… This can take a few minutes.'
+then true download Downloading… This can take a few minutes.
+ended ''"
+if [ "${log}" = "${expected}" ]; then
+    ok "a check during a download shows the download and waits for it"
+else
+    fail "a check during a download shows the download and waits for it"
+    printf '        got: %s\n' "${log//$'\n'/$'\n'             }"
+fi
+
 echo "screensaver"
 # Started at once, as a FloatingWindow, like the bar.
 sed -i -e 's/^        PanelWindow {/        FloatingWindow {/' -e '/anchors { top: true; bottom: true/d' \

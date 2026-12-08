@@ -4,7 +4,8 @@
 //
 // niwaniwa-update does the work, as root through pkexec, which lets an
 // administrator at the computer through without a password. It prints
-// "available <version>", "staged <version>" or "none" as its last line.
+// "available <version>", "staged <version>" or "none" as its last line, or
+// "downloading" for a check while the download unit runs.
 //
 // The download itself is bootc-fetch-apply-updates.service, which goes on
 // when Settings is closed and which the image's timer also starts. When the
@@ -20,7 +21,8 @@ import Quickshell.Io
 Singleton {
     id: updater
 
-    // What niwaniwa-update last found: "available", "staged", "none" or "".
+    // What niwaniwa-update last found: "available", "staged", "none",
+    // "downloading" or "".
     property string found: ""
     // A sentence for About saying what is going on or what was found.
     property string state: ""
@@ -61,7 +63,8 @@ Singleton {
                 updater.state = words[0] === "available"
                     ? "A newer image" + (version ? ", version " + version + "," : "") + " is ready to download."
                     : words[0] === "staged" ? "The newer image is downloaded. It is used after a restart."
-                    : words[0] === "none" ? "This is the newest image." : "";
+                    : words[0] === "none" ? "This is the newest image."
+                    : words[0] === "downloading" ? updater.downloading : "";
             }
         }
         onExited: code => {
@@ -76,6 +79,8 @@ Singleton {
                     : ["notify-send", "--app-name=Settings", "--urgency=critical", "Update not downloaded",
                        "Open Settings > About to try again."]);
             updater.finished();
+            if (updater.found === "downloading")
+                unitState.running = true;
         }
     }
 
