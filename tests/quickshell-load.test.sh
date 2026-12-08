@@ -314,7 +314,7 @@ ShellRoot {
             }
             SettingChoice {
                 id: unset
-                key: "cursor_hide_seconds"
+                key: "no_such_setting"
                 defaultValue: "5"
                 choices: [{ value: "0", label: "a" }, { value: "5", label: "b" }]
             }
