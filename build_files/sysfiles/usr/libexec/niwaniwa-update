@@ -11,8 +11,11 @@
 #       "staged <version>" when it is downloaded and waits for a restart, or
 #       "none".
 #   pkexec /usr/libexec/niwaniwa-update download
-#       downloads the newer image and stages it for the next start, as the
-#       daily bootc-fetch-apply-updates timer does; then prints as "check".
+#       downloads the newer image and stages it for the next start by
+#       starting bootc-fetch-apply-updates.service, the unit the image's timer
+#       runs, and waits for it to end; then prints as "check". systemd runs
+#       the download, so it goes on when Settings is closed, and a download
+#       already under way is joined rather than started twice.
 #
 # Only "bootc upgrade" runs, which takes the image the computer already
 # follows and checks its signature; nothing here can point the computer at
@@ -21,10 +24,13 @@ set -euo pipefail
 
 die() { echo "niwaniwa-update: $*" >&2; exit 2; }
 
-## The tests put a stand-in for bootc here; root always runs the real one.
+## The tests put stand-ins for bootc and systemctl here; root always runs
+## the real ones.
 BOOTC="bootc"
+SYSTEMCTL="systemctl"
 if [ "$(id -u)" != 0 ]; then
     BOOTC="${NIWANIWA_UPDATE_BOOTC:?run through pkexec}"
+    SYSTEMCTL="${NIWANIWA_UPDATE_SYSTEMCTL:?run through pkexec}"
 fi
 
 state() {  # prints available, staged or none, as described above
@@ -50,7 +56,8 @@ case "${1:-}" in
         ;;
     download)
         [ $# -eq 1 ] || die "download takes nothing more"
-        "${BOOTC}" upgrade >/dev/null
+        ## The unit is a oneshot, so starting it waits for it to end.
+        "${SYSTEMCTL}" start bootc-fetch-apply-updates.service
         state
         ;;
     *)

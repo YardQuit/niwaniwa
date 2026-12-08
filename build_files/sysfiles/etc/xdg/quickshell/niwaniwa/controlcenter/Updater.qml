@@ -5,6 +5,11 @@
 // niwaniwa-update does the work, as root through pkexec, which lets an
 // administrator at the computer through without a password. It prints
 // "available <version>", "staged <version>" or "none" as its last line.
+//
+// The download itself is bootc-fetch-apply-updates.service, which goes on
+// when Settings is closed and which the image's timer also starts. When the
+// unit is already running, Updater says so and waits for it to end, without
+// root, and About then shows what was staged.
 
 pragma Singleton
 
@@ -19,10 +24,18 @@ Singleton {
     property string found: ""
     // A sentence for About saying what is going on or what was found.
     property string state: ""
-    // True while a check or a download runs.
-    readonly property bool busy: process.running
+    // True while a check or a download runs, or a download started elsewhere
+    // is waited for.
+    readonly property bool busy: process.running || watching
     // "check" or "download": what runs now, or ran last.
-    readonly property string verb: process.verb
+    readonly property string verb: watching ? "download" : process.verb
+    // True while a download this Updater did not start is waited for.
+    property bool watching: false
+
+    readonly property string unit: "bootc-fetch-apply-updates.service"
+    readonly property string downloading: "Downloading… This can take a few minutes."
+
+    Component.onCompleted: unitState.running = true
 
     // Sent when a check or a download ends, well or not.
     signal finished()
@@ -39,7 +52,7 @@ Singleton {
         id: process
         property string verb: "check"
         command: ["pkexec", "/usr/libexec/niwaniwa-update", verb]
-        onStarted: updater.state = verb === "check" ? "Checking…" : "Downloading… This can take a few minutes."
+        onStarted: updater.state = verb === "check" ? "Checking…" : updater.downloading
         stdout: StdioCollector {
             onStreamFinished: {
                 const words = text.trim().split("\n").pop().split(" ");
@@ -64,5 +77,35 @@ Singleton {
                        "Open Settings > About to try again."]);
             updater.finished();
         }
+    }
+
+    // Asks systemd, without root, whether the download unit runs; while it
+    // does, asks again every few seconds, and when it ends, says how.
+    Process {
+        id: unitState
+        command: ["systemctl", "is-active", updater.unit]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const s = text.trim();
+                if (s === "activating" && !process.running) {
+                    if (!updater.watching) {
+                        updater.watching = true;
+                        updater.found = "";
+                        updater.state = updater.downloading;
+                    }
+                    poll.start();
+                } else if (updater.watching) {
+                    updater.watching = false;
+                    updater.state = s === "failed" ? "Could not download the update." : "";
+                    updater.finished();
+                }
+            }
+        }
+    }
+
+    Timer {
+        id: poll
+        interval: 3000
+        onTriggered: unitState.running = true
     }
 }

@@ -688,7 +688,7 @@ rides the newest, so it can never be pruned away. Change
 | `build_files/sysfiles/usr/bin/niwaniwa-idle` | Locks, turns the screen off and suspends after the idle times, on AC or battery (runs hypridle). |
 | `build_files/sysfiles/usr/bin/niwaniwa-bluetooth-agent` | Answers Bluetooth pairing requests, asking in `bluetooth-prompt.qml`. |
 | `build_files/sysfiles/usr/libexec/niwaniwa-admin` | The root helper behind Settings > Security and the firewall switch (run through `pkexec`, polkit action `org.niwaniwa.admin`). |
-| `build_files/sysfiles/usr/libexec/niwaniwa-update` | The root helper behind Settings > About's update check and download (`bootc upgrade`; polkit action `org.niwaniwa.update`, without a password for an administrator at the computer). |
+| `build_files/sysfiles/usr/libexec/niwaniwa-update` | The root helper behind Settings > About's update check and download (`bootc upgrade --check`, and the timer's own `bootc-fetch-apply-updates.service` for the download, so it goes on when Settings is closed; polkit action `org.niwaniwa.update`, without a password for an administrator at the computer). |
 | `build_files/sysfiles/usr/libexec/niwaniwa-auth-quick` | Tells the login screen's PAM whether to ask for a fingerprint or key. |
 | `build_files/sysfiles/usr/bin/niwaniwa-lock` | Locks the screen, running `lock.qml` once at a time. |
 | `build_files/sysfiles/usr/lib/systemd/logind.conf.d/20-lock-before-sleep.conf` | Gives the lock screen 15 seconds to come up before a suspend. |
@@ -932,7 +932,7 @@ shellcheck --severity=warning --exclude=SC1090 \
 | `tests/niwaniwa-idle.test.sh` | `niwaniwa-idle` and the hypridle configuration it writes. |
 | `tests/niwaniwa-lock.test.sh` | `niwaniwa-lock`'s guard against a second lock screen. |
 | `tests/niwaniwa-admin.test.sh` | `niwaniwa-admin` and `niwaniwa-auth-quick`. |
-| `tests/niwaniwa-update.test.sh` | `niwaniwa-update`, against a stand-in bootc. |
+| `tests/niwaniwa-update.test.sh` | `niwaniwa-update`, against stand-ins for bootc and systemctl. |
 | `tests/polkit-policy.test.sh` | That the built image has firewalld's desktop polkit policy, as on Fedora Workstation. |
 | `tests/tui-controls.test.sh` | That every QuickShell file using Qt's controls imports the shell's own text-drawn ones after them. |
 | `tests/hyprland-config.test.sh` | The Hyprland configurations, with Hyprland's own check, and that every program the session starts is installed, in a built image. |

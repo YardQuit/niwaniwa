@@ -499,6 +499,57 @@ else
     printf '        got: %s\n' "${log//$'\n'/$'\n'             }"
 fi
 
+echo "update download under way"
+# Settings opens while the download unit runs, started by an earlier Settings
+# or the timer: About says it is downloading and waits for the unit, without
+# root, then reloads the image status. The stand-in systemctl says
+# "activating" once, then "inactive".
+mkdir -m 0755 "${WORK}/unit"
+cat > "${WORK}/unit/systemctl" <<'STUB'
+#!/bin/sh
+echo "$*" >> /tmp/rt/systemctl.log
+[ "$(wc -l < /tmp/rt/systemctl.log)" -le 1 ] && echo activating || echo inactive
+STUB
+printf '#!/bin/sh\necho "$*" >> /tmp/rt/pkexec.log\n' > "${WORK}/unit/pkexec"
+chmod 0755 "${WORK}/unit/systemctl" "${WORK}/unit/pkexec"
+cat > "${WORK}/bar/update-watch.qml" <<'QML'
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "controlcenter"
+ShellRoot {
+    FloatingWindow {
+        Loader { id: about; source: "controlcenter/AboutPanel.qml" }
+        Timer {
+            interval: 1000
+            running: true
+            onTriggered: console.warn("update at first " + Updater.busy + " " + Updater.verb + " " + Updater.state)
+        }
+        Connections {
+            target: Updater
+            function onFinished() { console.warn("update then " + Updater.busy + " '" + Updater.state + "'"); report.running = true; }
+        }
+        Process {
+            id: report
+            command: ["sh", "-c", "sed 's/^/asked /' /tmp/rt/systemctl.log; sed 's/^/root /' /tmp/rt/pkexec.log 2>/dev/null"]
+            stdout: SplitParser { onRead: line => console.warn("update " + line) }
+        }
+    }
+}
+QML
+log="$(qml_output "${WORK}/bar" update-watch.qml -e PATH=/unit:/usr/bin:/bin -v "${WORK}/unit:/unit:ro,Z" \
+    | sed -n 's/.*WARN qml: update //p')"
+expected="at first true download Downloading… This can take a few minutes.
+then false ''
+asked is-active bootc-fetch-apply-updates.service
+asked is-active bootc-fetch-apply-updates.service"
+if [ "${log}" = "${expected}" ]; then
+    ok "a download under way is shown and waited for without root"
+else
+    fail "a download under way is shown and waited for without root"
+    printf '        got: %s\n' "${log//$'\n'/$'\n'             }"
+fi
+
 echo "screensaver"
 # Started at once, as a FloatingWindow, like the bar.
 sed -i -e 's/^        PanelWindow {/        FloatingWindow {/' -e '/anchors { top: true; bottom: true/d' \

@@ -1,9 +1,9 @@
 #!/usr/bin/bash
 #
 # Checks niwaniwa-update, the root helper behind Settings > About's update
-# check and download. bootc is a stand-in that records its arguments and
-# answers "status --json" with a file the test writes, so nothing reaches
-# the real bootc or a registry.
+# check and download. bootc and systemctl are stand-ins that record their
+# arguments, and bootc answers "status --json" with a file the test writes,
+# so nothing reaches the real bootc, systemd or a registry.
 #
 # Usage:
 #   ./tests/niwaniwa-update.test.sh
@@ -30,8 +30,12 @@ echo "\$*" >> "${WORK}/calls"
 [ "\$1" = status ] && cat "${WORK}/status.json"
 exit 0
 STUB
-chmod +x "${WORK}/bootc"
-export NIWANIWA_UPDATE_BOOTC="${WORK}/bootc"
+cat > "${WORK}/systemctl" <<STUB
+#!/usr/bin/bash
+echo "systemctl \$*" >> "${WORK}/calls"
+STUB
+chmod +x "${WORK}/bootc" "${WORK}/systemctl"
+export NIWANIWA_UPDATE_BOOTC="${WORK}/bootc" NIWANIWA_UPDATE_SYSTEMCTL="${WORK}/systemctl"
 
 status() {  # $1: booted digest, $2: cached update digest or "", $3: staged digest or ""
     local cached=null staged=null
@@ -51,7 +55,8 @@ check "a newer image is available, with its version" "available 43.2" "$("${UPDA
 : > "${WORK}/calls"
 status sha256:a sha256:b sha256:b
 check "download stages it" "staged 43.2" "$("${UPDATE}" download)"
-check "download runs a plain bootc upgrade" "upgrade" "$(head -n 1 "${WORK}/calls")"
+check "download starts the update unit, which goes on without Settings" \
+    "systemctl start bootc-fetch-apply-updates.service" "$(head -n 1 "${WORK}/calls")"
 status sha256:a sha256:c sha256:b
 check "an image newer than the staged one is available" "available 43.2" "$("${UPDATE}" check)"
 if "${UPDATE}" switch quay.io/other/image 2>/dev/null; then
