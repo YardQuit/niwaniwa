@@ -81,8 +81,17 @@ window_border=1
 window_border_active=#ff8800
 window_border_inactive=#33445580
 window_rounding=10
-window_animations=false
+window_animations=true
 window_animation_ms=250
+window_animate_windows=false
+window_animate_fade=true
+window_animate_popups=false
+window_animate_workspaces=true
+window_workspace_style=slidevert
+window_smart_gaps=true
+window_dim=25
+cursor_hide_seconds=5
+cursor_hide_while_typing=true
 window_blur=false
 window_shadow=false
 window_focus=click
@@ -93,7 +102,8 @@ hl.monitor({ output = "Virtual-1", mode = "preferred", position = "auto", scale 
 LUA
 verify "with an account's settings, keybindings and monitors.lua" hypr/niwaniwa.lua
 
-printf 'repeat_rate=fast\npointer_acceleration=maybe\nwindow_border_active=red\nwindow_border_inactive=#12345\n' \
+printf '%s\n' repeat_rate=fast pointer_acceleration=maybe window_border_active=red window_border_inactive=#12345 \
+    window_workspace_style=spin window_dim=-20 cursor_hide_seconds=soon \
     > "${WORK}/home/.config/niwaniwa/settings"
 verify "settings that are not numbers, true/false or colours fall back to the defaults" hypr/niwaniwa.lua
 

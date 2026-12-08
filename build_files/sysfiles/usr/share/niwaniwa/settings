@@ -48,22 +48,38 @@ terminal_font=
 terminal_font_size=
 
 # Windows: the gaps between windows and around them at the screen's edges,
-# the border's width and the corners' radius, in pixels (0 for square), and
-# whether windows animate and how long that takes in milliseconds, whether a
-# see-through window blurs what is behind it, and whether windows cast a
-# shadow. window_focus is which window takes the keys: "pointer" for the one
+# the border's width and the corners' radius, in pixels (0 for square),
+# whether a see-through window blurs what is behind it, and whether windows
+# cast a shadow. window_smart_gaps true drops the gaps, border and corners
+# while one tiled window, or one full-screen window, is on a workspace.
+# window_dim is how much darker, in percent, the windows without the focus
+# are. window_focus is which window takes the keys: "pointer" for the one
 # under the mouse pointer, "click" for the one last clicked. The border's
 # colours, for the focused window and the others, are the theme's unless
 # window_border_active or window_border_inactive name one: "#rrggbb", or
-# "#rrggbbaa" with opacity. Settings > Windows writes these.
+# "#rrggbbaa" with opacity.
+#
+# window_animations switches every animation, and window_animation_ms is
+# each one's length in milliseconds. The window_animate_* settings switch
+# one kind each: windows opening, closing and moving; fading, with border
+# colour changes; pop-ups such as the launcher and notifications; and
+# workspace switches, which window_workspace_style draws as "slide",
+# "slidevert" (up and down) or "fade". Settings > Windows writes these.
 window_gaps_in=0
 window_gaps_out=0
 window_border=2
 window_border_active=
 window_border_inactive=
 window_rounding=0
-window_animations=true
-window_animation_ms=400
+window_smart_gaps=false
+window_dim=0
+window_animations=false
+window_animation_ms=150
+window_animate_windows=true
+window_animate_fade=true
+window_animate_popups=true
+window_animate_workspaces=true
+window_workspace_style=slide
 window_blur=true
 window_shadow=true
 window_focus=pointer
@@ -99,6 +115,10 @@ touchpad_disable_while_typing=true
 # lifts, until a tap ends it.
 touchpad_tap_and_drag=true
 touchpad_drag_lock=false
+# The pointer hides after cursor_hide_seconds without moving (0 is never),
+# and on a key press when cursor_hide_while_typing is true.
+cursor_hide_seconds=0
+cursor_hide_while_typing=false
 # One mouse or touchpad can have its own pointer speed, acceleration, scroll
 # direction and left-handedness: device_<id>_name=<Hyprland's name for it>,
 # then device_<id>_pointer_speed, device_<id>_pointer_acceleration,

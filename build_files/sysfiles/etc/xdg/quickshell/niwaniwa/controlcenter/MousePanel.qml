@@ -1,7 +1,8 @@
-// Mouse & touchpad: pointer speed and acceleration, scroll direction and
-// the primary button for every pointing device, tapping, scrolling and
-// typing for a touchpad, and any of the first four for one device of its
-// own. Saved as settings, which niwaniwa.lua applies.
+// Mouse & touchpad: pointer speed and acceleration, scroll direction, the
+// primary button and when the pointer hides for every pointing device;
+// tapping, scrolling and typing for a touchpad; and speed, acceleration,
+// scrolling and the primary button for one device of its own. Saved as
+// settings, which niwaniwa.lua applies.
 
 import QtQuick
 import QtQuick.Layouts
@@ -64,6 +65,27 @@ Panel {
             label: "Left-handed"
             description: "The right button is the primary one."
             SettingSwitch { key: "left_handed" }
+        }
+        Option {
+            label: "Hide when still"
+            description: "The pointer disappears until the mouse moves again."
+            SettingChoice {
+                key: "cursor_hide_seconds"
+                defaultValue: "0"
+                implicitWidth: 170
+                choices: [
+                    { value: "0", label: "Never" },
+                    { value: "3", label: "After 3 s" },
+                    { value: "5", label: "After 5 s" },
+                    { value: "10", label: "After 10 s" },
+                    { value: "30", label: "After 30 s" }
+                ]
+            }
+        }
+        Option {
+            label: "Hide while typing"
+            description: "A key press hides the pointer until the mouse moves."
+            SettingSwitch { key: "cursor_hide_while_typing" }
         }
     }
 

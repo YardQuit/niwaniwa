@@ -80,12 +80,14 @@ Panel {
         Option {
             label: "Dark or light"
             description: "For applications and file choosers. Against the theme's own, applications keep their stock colours with the theme's accent."
-            ComboBox {
-                readonly property var modes: ["", "dark", "light"]
+            SettingChoice {
+                key: "mode"
                 implicitWidth: 200
-                model: ["The theme's own", "Dark", "Light"]
-                currentIndex: Math.max(0, modes.indexOf(Settings.values.mode ?? ""))
-                onActivated: i => Settings.save({ mode: modes[i] })
+                choices: [
+                    { value: "", label: "The theme's own" },
+                    { value: "dark", label: "Dark" },
+                    { value: "light", label: "Light" }
+                ]
             }
         }
     }

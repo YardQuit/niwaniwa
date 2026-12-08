@@ -88,10 +88,13 @@ hl.config({
     },
     decoration = {
         rounding = number("window_rounding", 0),
+        -- window_dim is how much darker unfocused windows are, in percent.
+        dim_inactive = number("window_dim", 0) > 0,
+        dim_strength = math.min(math.max(number("window_dim", 0), 0), 100) / 100,
         shadow = { enabled = flag("window_shadow", true), range = 4, render_power = 3, color = 0xee1a1a1a },
         blur = { enabled = flag("window_blur", true), size = 3, passes = 1 },
     },
-    animations = { enabled = flag("window_animations", true) },
+    animations = { enabled = flag("window_animations", false) },
     dwindle = { preserve_split = true },
     scrolling = { fullscreen_on_one_column = true },
     misc = { force_default_wallpaper = 0, disable_hyprland_logo = true },
@@ -100,14 +103,37 @@ hl.config({
     input = { follow_mouse = settings.window_focus == "click" and 2 or 1 },
 })
 
--- Every animation takes window_animation_ms; Hyprland counts in tenths of
--- a second, and the other animations inherit "global".
-hl.animation({
-    leaf = "global",
-    enabled = true,
-    speed = math.max(0.1, number("window_animation_ms", 400) / 100),
-    bezier = "default",
-})
+-- window_animations above switches every animation; each window_animate_*
+-- setting then switches one kind. All take window_animation_ms, which
+-- Hyprland counts in tenths of a second; the animations not named here
+-- inherit from the one above them ("global" at the top).
+local animation_speed = math.max(0.1, number("window_animation_ms", 150) / 100)
+local function animate(leaf, enabled, style)
+    hl.animation({ leaf = leaf, enabled = enabled, speed = animation_speed, bezier = "default", style = style })
+end
+local workspace_styles = { slide = "slide", slidevert = "slidevert", fade = "fade" }
+animate("global", true)
+animate("windows", flag("window_animate_windows", true))
+animate("fade", flag("window_animate_fade", true))
+animate("border", flag("window_animate_fade", true))
+animate("layers", flag("window_animate_popups", true))
+animate("fadeLayers", flag("window_animate_popups", true))
+animate("workspaces", flag("window_animate_workspaces", true),
+    workspace_styles[settings.window_workspace_style] or "slide")
+
+-- window_smart_gaps: a lone tiled window (w[tv1]), or a full-screen one
+-- (f[1]), fills its workspace without gaps, border or rounded corners.
+if flag("window_smart_gaps", false) then
+    for _, workspace in ipairs({ "w[tv1]", "f[1]" }) do
+        hl.workspace_rule({ workspace = workspace, gaps_in = 0, gaps_out = 0 })
+        hl.window_rule({
+            name = "alone-" .. workspace,
+            match = { float = false, workspace = workspace },
+            border_size = 0,
+            rounding = 0,
+        })
+    end
+end
 
 ------------------------------------------------------------------------------
 -- Keyboard, mouse and touchpad, as set in Settings (niwaniwa-settings)
@@ -137,6 +163,12 @@ hl.config({
             tap_and_drag = flag("touchpad_tap_and_drag", true),
             drag_lock = flag("touchpad_drag_lock", false) and 2 or 0,
         },
+    },
+    -- The pointer hides after cursor_hide_seconds still (0 never), and on a
+    -- key press with cursor_hide_while_typing; moving the mouse shows it.
+    cursor = {
+        inactive_timeout = math.max(number("cursor_hide_seconds", 0), 0),
+        hide_on_key_press = flag("cursor_hide_while_typing", false),
     },
 })
 

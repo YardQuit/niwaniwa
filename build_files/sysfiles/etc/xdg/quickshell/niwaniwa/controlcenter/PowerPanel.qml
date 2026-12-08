@@ -137,15 +137,16 @@ Panel {
         title: "Lock"
 
         Option {
-            id: lock
-            readonly property var choices: ["screensaver", "screen_off", "never"]
             label: "Ask for the password"
             description: "Suspending asks for it too, unless never."
-            ComboBox {
-                implicitWidth: 260
-                model: ["When the screensaver ends", "When the screen turns off", "Never"]
-                currentIndex: Math.max(0, lock.choices.indexOf(Settings.values.lock_on ?? "screensaver"))
-                onActivated: i => Settings.save({ lock_on: lock.choices[i] })
+            SettingChoice {
+                key: "lock_on"
+                defaultValue: "screensaver"
+                choices: [
+                    { value: "screensaver", label: "When the screensaver ends" },
+                    { value: "screen_off", label: "When the screen turns off" },
+                    { value: "never", label: "Never" }
+                ]
             }
         }
     }

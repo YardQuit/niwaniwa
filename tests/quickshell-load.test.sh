@@ -281,6 +281,63 @@ check "the root switch shows the saved choice" "true" "$(sed -n 's/.*WARN qml: r
 check "turning it off asks for no root, keeping keys only" "pkexec /usr/libexec/niwaniwa-admin ssh off no no" \
     "$(sed -n 's/.*WARN qml: asked //p' <<< "${log}" | tail -n 1)"
 
+echo "setting choices"
+# A drop-down shows the saved choice, the default's entry for an unset
+# setting or an unknown value, and saves a choice through niwaniwa-settings,
+# here a stand-in that writes what it was asked into a file.
+mkdir -m 0777 "${WORK}/choice" "${WORK}/choice/out"
+mkdir -m 0755 "${WORK}/choice/config" "${WORK}/choice/stubs"
+printf 'window_workspace_style=fade\nlock_on=sometimes\n' > "${WORK}/choice/config/settings"
+printf '#!/bin/sh\necho "$*" > /out/saved\n' > "${WORK}/choice/stubs/niwaniwa-settings"
+chmod 0644 "${WORK}/choice/config/settings"
+chmod 0755 "${WORK}/choice/stubs/niwaniwa-settings"
+cat > "${WORK}/bar/choice.qml" <<'QML'
+import QtQuick
+import Quickshell
+import "controlcenter"
+ShellRoot {
+    FloatingWindow {
+        Column {
+            SettingChoice {
+                id: saved
+                key: "window_workspace_style"
+                defaultValue: "slide"
+                choices: [
+                    { value: "slide", label: "a" }, { value: "slidevert", label: "b" }, { value: "fade", label: "c" }
+                ]
+            }
+            SettingChoice {
+                id: unknown
+                key: "lock_on"
+                defaultValue: "screen_off"
+                choices: [{ value: "screensaver", label: "a" }, { value: "screen_off", label: "b" }]
+            }
+            SettingChoice {
+                id: unset
+                key: "cursor_hide_seconds"
+                defaultValue: "5"
+                choices: [{ value: "0", label: "a" }, { value: "5", label: "b" }]
+            }
+        }
+        // The account's settings file is read a moment after start.
+        Timer {
+            interval: 1000
+            running: true
+            onTriggered: {
+                console.warn("indexes " + saved.currentIndex + " " + unknown.currentIndex + " " + unset.currentIndex);
+                saved.activated(1);
+            }
+        }
+    }
+}
+QML
+log="$(qml_output "${WORK}/bar" choice.qml -e PATH=/stubs:/usr/bin:/bin -v "${WORK}/choice/stubs:/stubs:ro,Z" \
+    -v "${WORK}/choice/config:/tmp/.config/niwaniwa:ro,Z" -v "${WORK}/choice/out:/out:Z")"
+check "the saved choice, else the default's, is shown" "2 1 1" \
+    "$(sed -n 's/.*WARN qml: indexes //p' <<< "${log}" | tail -n 1)"
+check "a choice is saved by its value" "set window_workspace_style slidevert" \
+    "$(cat "${WORK}/choice/out/saved" 2>/dev/null)"
+
 echo "displays arrangement"
 # Three screens from a stand-in hyprctl: a laptop at 125 %, a 4K screen at
 # 150 % and a 1080p one turned 90°. Dragging the turned one to just left of
