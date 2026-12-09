@@ -1,4 +1,4 @@
 #%PAM-1.0
 # The lock screen's password (lock.qml): the account's own password, checked
-# as at a text login.
-auth       include      login
+# as at the login screen, with its shorter wait after a wrong one.
+auth       include      niwaniwa-password
