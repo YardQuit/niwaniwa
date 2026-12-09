@@ -236,7 +236,7 @@ QuickShell like the bar and in the same colours. Its panels:
 | Windows | Whether the keys go to the window under the pointer or the one last clicked, the gaps between windows and at the screen's edges (none by default), the border's width, rounded corners and their radius, shadow and blur, and whether windows animate and for how long. |
 | Top bar | Which items the bar shows, on which side, in what order and at what text size: workspaces, layout, window title, tray, network, Bluetooth, volume, battery, clock, power menu and each installed applet. An item left at "bar" takes the bar's font size from Appearance; icons are drawn a little larger than text of the same size. |
 | Displays | Where the screens stand, dragged in a map of them that snaps to their edges, and each screen's resolution, scale, orientation (turned and flipped), variable refresh rate (off, on, or only for full-screen windows or full-screen games and video) and whether it is used. Saved to `~/.config/niwaniwa/monitors.lua`, which `niwaniwa.lua` loads; unless you keep a change within 15 seconds, the previous settings come back. With more than one screen, Workspaces puts each of the workspaces 1 to 10 on a screen of its own (the `workspace_<n>_screen` settings) and moves it there at once. |
-| Sound | Output and input devices, their volume and mute, and each playing application's volume. |
+| Sound | Output and input devices, their volume and mute, each playing application's volume, each sound card's profile, and a switch that takes a card or a single device (an HDMI output, a USB microphone) away from every application for good. |
 | Power | The battery, the power mode (performance, balanced, power saver), when the screensaver starts, the screen turns off and the computer suspends, separately on AC and on battery, and when the password is asked for: as the screensaver ends, as the screen turns off, or never. |
 | Network | Wi-Fi on or off, its networks (connect, password, forget) and the wired connections. VPN, enterprise Wi-Fi and fixed addresses open `nm-connection-editor`. |
 | Bluetooth | The adapter on or off and visible, pairing, connecting and forgetting devices. Pairing questions come from `niwaniwa-bluetooth-agent`. |
@@ -685,6 +685,7 @@ rides the newest, so it can never be pruned away. Change
 | `build_files/sysfiles/etc/xdg/quickshell/niwaniwa/` | The QuickShell bar, theme and settings (`*.qml`), the login screen (`greeter.qml`) and the lock screen (`lock.qml`, its checks in `LockAuth.qml`). |
 | `build_files/sysfiles/usr/share/niwaniwa/greeter/hyprland.lua` | The Hyprland that shows the login screen. |
 | `build_files/sysfiles/usr/bin/niwaniwa-control-center` | Opens the Settings app (`control-center.qml`). |
+| `build_files/sysfiles/usr/bin/niwaniwa-sound` | Switches sound cards and devices off for every application, and on again, through WirePlumber rules (Settings > Sound). |
 | `build_files/sysfiles/usr/bin/niwaniwa-idle` | Locks, turns the screen off and suspends after the idle times, on AC or battery (runs hypridle). |
 | `build_files/sysfiles/usr/bin/niwaniwa-bluetooth-agent` | Answers Bluetooth pairing requests, asking in `bluetooth-prompt.qml`. |
 | `build_files/sysfiles/usr/libexec/niwaniwa-admin` | The root helper behind Settings > Security and the firewall switch (run through `pkexec`, polkit action `org.niwaniwa.admin`). |
@@ -929,6 +930,7 @@ shellcheck --severity=warning --exclude=SC1090 \
 | `tests/keybindings.test.sh` | `niwaniwa-keys` and the keys `niwaniwa.lua` binds. |
 | `tests/session-start.test.sh` | The order in which the session starts its programs. |
 | `tests/niwaniwa-theme.test.sh` | `niwaniwa-settings` and `niwaniwa-theme`. |
+| `tests/niwaniwa-sound.test.sh` | `niwaniwa-sound` and the WirePlumber rules it writes. |
 | `tests/niwaniwa-idle.test.sh` | `niwaniwa-idle` and the hypridle configuration it writes. |
 | `tests/niwaniwa-lock.test.sh` | `niwaniwa-lock`'s guard against a second lock screen. |
 | `tests/niwaniwa-admin.test.sh` | `niwaniwa-admin` and `niwaniwa-auth-quick`. |

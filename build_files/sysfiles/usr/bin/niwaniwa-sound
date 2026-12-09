@@ -1,0 +1,146 @@
+#!/usr/bin/bash
+#
+# niwaniwa-sound - switches sound cards and sound devices off for good, so
+# that no application can use them, and on again.
+#
+# Usage:
+#   niwaniwa-sound                     print what is switched off, one per
+#                                      line: kind, name and label, separated
+#                                      by tabs
+#   niwaniwa-sound off <kind> <name> <label>
+#                                      switch a card or a device off; kind is
+#                                      "card" or "device", name is PipeWire's
+#                                      (alsa_card.*, alsa_output.*,
+#                                      alsa_input.*), label is what Settings
+#                                      shows while it is off
+#   niwaniwa-sound on <name>           switch it on again
+#
+# What is off is kept in ~/.config/niwaniwa/sound-off. From that list this
+# writes a WirePlumber rule file, ~/.config/wireplumber/wireplumber.conf.d/
+# 90-niwaniwa-sound-off.conf, which sets device.disabled on each card and
+# node.disabled on each device, so PipeWire never opens them: they are gone
+# for every program, after a restart and when plugged in again. A device's
+# name ends in its card's profile (hdmi-stereo, hdmi-surround), so the rule
+# for a device of the usual analog, HDMI or digital kinds matches it under
+# every profile of its card, by a pattern, and other devices by their name.
+# WirePlumber reads its rules only when it starts, so a change restarts it,
+# and sound stops for a moment; a change that changes nothing restarts
+# nothing, and one whose restart fails is undone. Only ALSA cards and devices
+# are covered, which includes USB and HDMI; Bluetooth ones are left to the
+# Bluetooth settings.
+set -euo pipefail
+
+CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
+LIST="${CONFIG}/niwaniwa/sound-off"
+RULES="${CONFIG}/wireplumber/wireplumber.conf.d/90-niwaniwa-sound-off.conf"
+
+## A card's name comes from udev and may hold any printable character but
+## those that would end the rule's string. A device's name is built by
+## WirePlumber from letters, digits, "_", "-" and ".".
+CARD_NAME='^alsa_card\.[^"\\[:cntrl:]]+$'
+DEVICE_NAME='^alsa_(output|input)\.[A-Za-z0-9_.-]+$'
+## The profile part of a device's name for the usual devices: a kind, its
+## channel layout, and for a second HDMI or DisplayPort output on the same
+## card a "-extra" number. Group 1 is the kind, group 5 the extra.
+LAYOUT='(-(mono|stereo|surround|ac3|dts)[0-9]*|-[0-9]+)'
+PROFILE_PART="^(analog|hdmi|iec958)(${LAYOUT}+)(-extra[0-9]+)?\$"
+
+## Prints how to call this, and stops with exit code 2.
+usage() {
+    echo "Usage: niwaniwa-sound [off <card|device> <name> <label> | on <name>]" >&2
+    exit 2
+}
+
+entries() {  # prints the list, or nothing when there is none yet
+    [ ! -f "${LIST}" ] || cat "${LIST}"
+}
+
+node_match() {  # $1: a device's name; prints the value its rule matches node.name with
+    local part="${1##*.}" regex
+    if [[ ${part} =~ ${PROFILE_PART} ]]; then
+        ## Dots in the name are literal; SPA-JSON then doubles each backslash.
+        regex="${1%.*}"
+        regex="^${regex//./\\.}\\.${BASH_REMATCH[1]}${LAYOUT}+${BASH_REMATCH[5]}\$"
+        printf '~%s' "${regex//\\/\\\\}"
+    else
+        printf '%s' "$1"
+    fi
+}
+
+write_rules() {  # writes the rule file from the list, or removes it when the list is empty
+    local kind name _label
+    if [ ! -s "${LIST}" ]; then
+        rm -f "${RULES}"
+        return
+    fi
+    mkdir -p "$(dirname "${RULES}")"
+    {
+        echo "# Written by niwaniwa-sound from ${LIST}; changes here are lost."
+        echo "monitor.alsa.rules = ["
+        while IFS=$'\t' read -r kind name _label; do
+            if [ "${kind}" = card ]; then
+                printf '  {\n    matches = [ { device.name = "%s" } ]\n' "${name}"
+                printf '    actions = { update-props = { device.disabled = true } }\n  }\n'
+            else
+                printf '  {\n    matches = [ { node.name = "%s" } ]\n' "$(node_match "${name}")"
+                printf '    actions = { update-props = { node.disabled = true } }\n  }\n'
+            fi
+        done < "${LIST}"
+        echo "]"
+    } > "${RULES}.new"
+    mv "${RULES}.new" "${RULES}"
+}
+
+apply() {  # $1: a file holding the new list; puts it in place and restarts WirePlumber
+    local error
+    if [ "$(cat "$1")" = "$(entries)" ]; then
+        rm -f "$1"
+        return
+    fi
+    if [ -f "${LIST}" ]; then cp "${LIST}" "${LIST}.old"; else rm -f "${LIST}.old"; fi
+    mv "$1" "${LIST}"
+    write_rules
+    if ! error="$(systemctl --user restart wireplumber.service 2>&1)"; then
+        if [ -f "${LIST}.old" ]; then mv "${LIST}.old" "${LIST}"; else rm -f "${LIST}"; fi
+        write_rules
+        echo "The sound service could not be restarted, so nothing was changed: ${error%%$'\n'*}" >&2
+        exit 1
+    fi
+    rm -f "${LIST}.old"
+}
+
+case "${1:-}" in
+    "")
+        [ $# -le 1 ] || usage
+        entries
+        ;;
+    off)
+        [ $# -eq 4 ] || usage
+        kind="$2" name="$3" label="$4"
+        case "${kind}" in
+            card) [[ ${name} =~ ${CARD_NAME} ]] || { echo "Not an ALSA sound card: ${name}" >&2; exit 2; } ;;
+            device) [[ ${name} =~ ${DEVICE_NAME} ]] || { echo "Not an ALSA sound device: ${name}" >&2; exit 2; } ;;
+            *) usage ;;
+        esac
+        [[ ${label} != *[$'\t\n']* ]] || { echo "A label is one line without tabs." >&2; exit 2; }
+        mkdir -p "$(dirname "${LIST}")"
+        ## An entry already there keeps its place, so switching it off again
+        ## with the same label changes nothing.
+        entries | ENTRY="${kind}"$'\t'"${name}"$'\t'"${label:-${name}}" NAME="${name}" awk -F'\t' '
+            $2 == ENVIRON["NAME"] { print ENVIRON["ENTRY"]; found = 1; next }
+            { print }
+            END { if (!found) print ENVIRON["ENTRY"] }' > "${LIST}.new"
+        apply "${LIST}.new"
+        ;;
+    on)
+        [ $# -eq 2 ] || usage
+        [[ $2 =~ ${CARD_NAME} || $2 =~ ${DEVICE_NAME} ]] \
+            || { echo "Not an ALSA sound card or device: $2" >&2; exit 2; }
+        mkdir -p "$(dirname "${LIST}")"
+        entries | NAME="$2" awk -F'\t' '$2 != ENVIRON["NAME"]' > "${LIST}.new"
+        apply "${LIST}.new"
+        ;;
+    *)
+        usage
+        ;;
+esac
