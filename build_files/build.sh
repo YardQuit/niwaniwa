@@ -1010,16 +1010,6 @@ for hook in greetd:login sudo:sudo niwaniwa-lock-key:lock; do
     /usr/libexec/niwaniwa-admin auth "${hook##*:}" none
 done
 
-## The login screen checks the password through niwaniwa-password instead of
-## system-auth, as the lock screen does: the same lines with a wait of 0.5 s
-## after a wrong password instead of 2 s. sudo and SSH keep the 2 s.
-sed -i 's/^\(auth[[:space:]]\+substack[[:space:]]\+\)system-auth$/\1niwaniwa-password/' /etc/pam.d/greetd
-if ! grep -qE '^auth[[:space:]]+substack[[:space:]]+niwaniwa-password$' /etc/pam.d/greetd \
-    || grep -qE '^auth[[:space:]].*system-auth' /etc/pam.d/greetd; then
-    echo "ERROR: the login screen does not check passwords through niwaniwa-password." >&2
-    exit 1
-fi
-
 
 #############################################################################
 ## 8b. Running as a virtual machine guest
