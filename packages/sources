@@ -32,5 +32,5 @@ hyprsunset 0.4.0 yes https://github.com/hyprwm/hyprsunset/archive/refs/tags/v0.4
 hyprpicker 0.4.8 yes https://github.com/hyprwm/hyprpicker/archive/refs/tags/v0.4.8.tar.gz b3c1714d25bed3a1d59b813a7c59156a7c55f1f1cf2bea2306ba6b01cf8d49a7
 cpptrace 1.0.4 yes https://github.com/jeremy-rifkin/cpptrace/archive/refs/tags/v1.0.4.tar.gz 5c9f5b301e903714a4d01f1057b9543fa540f7bfcc5e3f8bd1748e652e24f9ea -DBUILD_SHARED_LIBS=ON -DCPPTRACE_UNWIND_WITH_LIBUNWIND=ON -DCPPTRACE_USE_EXTERNAL_LIBDWARF=ON -DCPPTRACE_FIND_LIBDWARF_WITH_PKGCONFIG=ON -DCPPTRACE_USE_EXTERNAL_ZSTD=ON
 quickshell 0.3.2 yes https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v0.3.2.tar.gz 946a27e2a276917a03c1079e5c60971af84ece73088c3661dee455d92eb420f7 -DDISTRIBUTOR=niwaniwa -DGIT_REVISION=4f508be500dea6e5732cc3d50382a0048b17e7b1 -DINSTALL_QML_PREFIX=lib64/qt6/qml -DX11=OFF -DI3=OFF -DI3_IPC=OFF
-gliff 0.4.3 yes https://github.com/omacom/gliff/archive/refs/tags/v0.4.3.tar.gz e63bfd8cccf5847e82ea3527d35662328fa336a42b11d2dbe1f98d94af6776c1
+gliff 0.5.0 yes https://github.com/omacom/gliff/archive/refs/tags/v0.5.0.tar.gz 63523b121625d00022444d519d957c28eed4b6cccde023e714308d0eab388c44
 folio 0.8.6 yes https://github.com/omacom/folio/archive/refs/tags/v0.8.6.tar.gz 4ac00d82126274fd3dd0e2e5fe7ebdd01515610bfc76dcfc1c1dbdd3d9beb8e0
