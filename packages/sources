@@ -14,16 +14,16 @@
 # and tests the result. Lines starting with # and blank lines are ignored.
 
 hyprwayland-scanner 0.4.6 no https://github.com/hyprwm/hyprwayland-scanner/archive/refs/tags/v0.4.6.tar.gz 05f55fd1a20d8ca81b5030980fdb7c87147749230145bdb3745af2741d617f5c
-hyprutils 0.14.4 yes https://github.com/hyprwm/hyprutils/archive/refs/tags/v0.14.4.tar.gz f8097938eee51ef82db73ff884f5b0780c251ef1a3c3ea28da0c19d2408013db
+hyprutils 0.14.5 yes https://github.com/hyprwm/hyprutils/archive/refs/tags/v0.14.5.tar.gz 99003c2402a7be3a1bc0895e2b19cd9d177a5d995e42f649343245a4c49373cb
 hyprlang 0.6.8 yes https://github.com/hyprwm/hyprlang/archive/refs/tags/v0.6.8.tar.gz d10a0778b646e04d83e8b90cc0f764fb96958c01a15c3c0678d95a40fc647ed5
 hyprwire 0.3.1 yes https://github.com/hyprwm/hyprwire/archive/refs/tags/v0.3.1.tar.gz 92a673d40ae6a7d66fbcd0a34ec071e026e17eaeeb0040c3375e4b2a80dba737
 hyprland-protocols 0.8.0 no https://github.com/hyprwm/hyprland-protocols/archive/refs/tags/v0.8.0.tar.gz e41ab206d89259fdf2059fdc523c39133e23ed9efa8b0ef0de9aeed61be96e72
 hyprcursor 0.1.14 yes https://github.com/hyprwm/hyprcursor/archive/refs/tags/v0.1.14.tar.gz f835995a1225ab169723d5e4e7510e31231dbb3048c4da6de6f6a51794e4cb38
-hyprgraphics 0.7.0 yes https://github.com/hyprwm/hyprgraphics/archive/refs/tags/v0.7.0.tar.gz fea19225b0bf46912e8a78f3ab35aa1680f5517c6c207b997ac4b4f088de1a02
+hyprgraphics 0.8.0 yes https://github.com/hyprwm/hyprgraphics/archive/refs/tags/v0.8.0.tar.gz 5e460b1d9750b5345d4a8510bcbe91c89d30489c7f8ca29787a980d88874cd91
 aquamarine 0.16.0 yes https://github.com/hyprwm/aquamarine/archive/refs/tags/v0.16.0.tar.gz 42339c3096c9de6582c0d71bc86b7e63334a3faf6a2b917d385ad093caf66c3c
 glaze 9.1.0 no https://github.com/stephenberry/glaze/archive/refs/tags/v9.1.0.tar.gz 55f8a675397c505f9bee6c160e1c26b0085868f185d04d7a7727531fdbff4bd4 -Dglaze_DEVELOPER_MODE=OFF -Dglaze_BUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF
 hyprland 0.57.2 yes https://github.com/hyprwm/Hyprland/releases/download/v0.57.2/source-v0.57.2.tar.gz 34dbec0738ab88c8228caf89385662688ab1601ea58fbe5c60a6b6ab383db46d
-hyprtoolkit 0.7.0 yes https://github.com/hyprwm/hyprtoolkit/archive/refs/tags/v0.7.0.tar.gz 7dc82a531537fd068f51110fa49c4cab01f3419d9e2cb8c2c2f2e8c49e26bcde
+hyprtoolkit 0.8.0 yes https://github.com/hyprwm/hyprtoolkit/archive/refs/tags/v0.8.0.tar.gz 9dc546ec22210bd0a3a3b4b0dff9418fd322ab63b9a8f6205e81fef302e1b8f3
 xdg-desktop-portal-hyprland 1.5.0 yes https://github.com/hyprwm/xdg-desktop-portal-hyprland/archive/refs/tags/v1.5.0.tar.gz 8f9eddad706b0bbca2dc24f9894e07969ec5aed163249d6eac3932cfaf38e6a9
 hyprland-guiutils 0.2.2 yes https://github.com/hyprwm/hyprland-guiutils/archive/refs/tags/v0.2.2.tar.gz 16f92a6c5a22ac58e1fc313f6b202c188da45e804e1f21ff57dfd0da5c1a01b7
 hypridle 0.1.8 yes https://github.com/hyprwm/hypridle/archive/refs/tags/v0.1.8.tar.gz 08703613cc33cc796c2179bcaa6076e8618113f67b938daaf7535f90c7d39595
