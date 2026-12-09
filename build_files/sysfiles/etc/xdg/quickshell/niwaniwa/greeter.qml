@@ -321,6 +321,7 @@ ShellRoot {
                     }
                     onTabPressed: if (root.otherUser) userName.takeFocus()
                     onKeyPressed: event => root.handleKey(event)
+                    onInputEnabledChanged: if (inputEnabled) form.placeFocus()
                 }
 
                 // The typing goes to the user name while it is typed and is

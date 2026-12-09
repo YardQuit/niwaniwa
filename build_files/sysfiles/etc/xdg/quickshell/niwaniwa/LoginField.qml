@@ -2,6 +2,8 @@
 // block cursor and a grey hint while it is empty. Keys it does not use itself
 // are passed on as keyPressed, so the screen can take its own (the login
 // screen's F2, F3 and F4); Tab and Shift+Tab are passed on as tabPressed.
+// While inputEnabled is false, as while PAM checks a password (about 2 s for
+// a wrong one), the field is dimmed so the wait shows.
 
 import QtQuick
 import QtQuick.Layouts
@@ -25,6 +27,7 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: 40
+    opacity: input.enabled ? 1 : 0.4
     color: "transparent"
     border.width: 1
     border.color: input.activeFocus ? Theme.accent : Theme.line

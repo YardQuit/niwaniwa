@@ -623,6 +623,30 @@ sed -i 's/^        PanelWindow {/        FloatingWindow {/; /anchors { top: true
     "${WORK}/bar/greeter.qml"
 check_clean "the login screen loads" "${WORK}/bar" greeter.qml
 
+echo "password field"
+# The field the login screen, the lock screen and the polkit prompt share:
+# dimmed while it takes no typing, as while PAM checks a password.
+cat > "${WORK}/bar/field.qml" <<'QML'
+import QtQuick
+import Quickshell
+ShellRoot {
+    FloatingWindow {
+        LoginField {
+            Component.onCompleted: {
+                const seen = [opacity];
+                inputEnabled = false;
+                seen.push(opacity);
+                inputEnabled = true;
+                seen.push(opacity);
+                console.warn("field " + seen.join(" "));
+            }
+        }
+    }
+}
+QML
+got="$(qml_output "${WORK}/bar" field.qml | sed -n 's/.*WARN qml: field //p' | tail -n 1)"
+check "dimmed while it takes no typing, full again after" "1 0.4 1" "${got}"
+
 echo "lock screen"
 # The session lock needs a compositor, so a stand-in with the same properties
 # takes its place, and the screens are FloatingWindows.
