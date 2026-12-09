@@ -15,6 +15,7 @@ dbus-devel
 file-devel
 fontconfig-devel
 gcc-c++
+giflib-devel
 glib2-devel
 glslang-devel
 gtk4-devel
