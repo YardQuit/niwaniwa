@@ -385,7 +385,9 @@ github_newest_asset() {  # $1: owner/repo, $2: regex for the asset name, $3: yes
 
 TUATARA_RPM=$(github_newest_asset Tuatara-Editor/tuatara '^tuatara-.*\.x86_64\.rpm$' yes)
 CSVDT_RPM=$(github_newest_asset Tuatara-Editor/tuatara-csvdt '^csvdt-[0-9].*\.x86_64\.rpm$' no)
-pkg_install "${TUATARA_RPM:?no Tuatara RPM found}" "${CSVDT_RPM:?no csvdt RPM found}"
+FACEMATCH_RPM=$(github_newest_asset Tuatara-Editor/tuatara-facematch '^facematch-[0-9].*\.x86_64\.rpm$' no)
+pkg_install "${TUATARA_RPM:?no Tuatara RPM found}" "${CSVDT_RPM:?no csvdt RPM found}" \
+    "${FACEMATCH_RPM:?no facematch RPM found}"
 
 ## What Tuatara's README asks to have beside it, and what its packages run.
 ## The RPM's Recommends (bubblewrap, poppler, ImageMagick, bsdtar, 7-Zip,
@@ -408,25 +410,6 @@ pkg_install_optional \
     'tex(graphicx.sty)' 'tex(hyperref.sty)' 'tex(lastpage.sty)' 'tex(longtable.sty)' 'tex(multicol.sty)' \
     'tex(rotating.sty)' 'tex(titlesec.sty)' 'tex(ulem.sty)' 'tex(wrapfig.sty)' 'tex(xcolor.sty)' \
     'tex(xltabular.sty)'
-
-## facematch is released only as an AppImage. It is unpacked here rather than
-## run as one, so the image needs no FUSE for it and nothing is written beside
-## it: the files live read-only under /usr/lib/facematch and a small script on
-## the PATH starts it.
-FACEMATCH_APPIMAGE=$(github_newest_asset YardQuit/facematch '^facematch-x86_64\.AppImage$' no)
-FACEMATCH_TMP=$(mktemp -d)
-curl -fsSL --retry 3 -o "${FACEMATCH_TMP}/facematch.AppImage" "${FACEMATCH_APPIMAGE:?no facematch AppImage found}"
-chmod +x "${FACEMATCH_TMP}/facematch.AppImage"
-(cd "${FACEMATCH_TMP}" && ./facematch.AppImage --appimage-extract >/dev/null)
-rm -rf /usr/lib/facematch
-mv "${FACEMATCH_TMP}/squashfs-root" /usr/lib/facematch
-chmod -R u=rwX,go=rX /usr/lib/facematch
-rm -rf "${FACEMATCH_TMP}"
-cat > /usr/bin/facematch <<'WRAPPER'
-#!/usr/bin/sh
-exec /usr/lib/facematch/AppRun "$@"
-WRAPPER
-chmod 0755 /usr/bin/facematch
 
 ## Tuatara is the image's one text editor. The base image brings nano, which
 ## its nano-default-editor package sets as EDITOR, and vi from vim-minimal;
