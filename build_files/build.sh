@@ -384,7 +384,7 @@ github_newest_asset() {  # $1: owner/repo, $2: regex for the asset name, $3: yes
 }
 
 TUATARA_RPM=$(github_newest_asset Tuatara-Editor/tuatara '^tuatara-.*\.x86_64\.rpm$' yes)
-CSVDT_RPM=$(github_newest_asset YardQuit/csvdt '^csvdt-[0-9].*\.x86_64\.rpm$' no)
+CSVDT_RPM=$(github_newest_asset Tuatara-Editor/tuatara-csvdt '^csvdt-[0-9].*\.x86_64\.rpm$' no)
 pkg_install "${TUATARA_RPM:?no Tuatara RPM found}" "${CSVDT_RPM:?no csvdt RPM found}"
 
 ## What Tuatara's README asks to have beside it, and what its packages run.
